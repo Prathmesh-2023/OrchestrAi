@@ -1,98 +1,216 @@
 
+import { Code2, FileText, Globe, ImageIcon, MessageSquare, Mic, Paperclip, Presentation, Send, Zap } from "lucide-react";
 import { useState } from "react";
+import sendMessage from "../features/sendMessage";
+import { addMessage } from "../redux/messageSlice";
+import { useDispatch, useSelector } from "react-redux";
+
+import { createConversation } from "../features/createConversation.js";
+import { updateConversation } from "../features/updateConversation.js";
+
 import {
-    ArrowUp,
-    Paperclip,
-    Square
-} from "lucide-react";
+    addConversation,
+    setConvTitle,
+    setSelectConversation
+} from "../redux/conversationSlice.js";
 
-function ChatInput({
-    onSendMessage,
-    isLoading = false,
-    disabled = false
-}) {
+function ChatInput() {
+    const [value, setValue] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [selectedAgent, setSelectedAgent] = useState("Auto")
+    const { selectedConversation } = useSelector(
+        state => state.conversation
+    );
 
-    const [prompt, setPrompt] = useState("");
+    const dispatch = useDispatch();
 
-    const handleSubmit = (event) => {
-        event.preventDefault();
+    const handleSendMessage = async () => {
+        const prompt = value.trim();
 
-        const trimmedPrompt = prompt.trim();
+        if (!prompt || loading) return;
 
-        if (!trimmedPrompt || isLoading || disabled) return;
+        try {
+            setLoading(true);
 
-        onSendMessage?.(trimmedPrompt);
+            let conversation = selectedConversation;
 
-        setPrompt("");
-    };
+            // Create conversation if none exists
+            if (!conversation?._id) {
+                const conv = await createConversation();
 
-    const handleKeyDown = (event) => {
-        if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            handleSubmit(event);
+                conversation = conv
+
+                dispatch(setSelectConversation(conv));
+                dispatch(addConversation(conv));
+            }
+
+            // Update title for a new conversation
+            if (conversation.title === "New Chat") {
+                const title = prompt.slice(0, 20)
+
+                await updateConversation({
+                    id: conversation?._id,
+                    title: title
+                });
+
+                dispatch(setConvTitle({
+                    conversationId: conversation?._id,
+                    title: title
+                }));
+            }
+
+            const payload = {
+                prompt,
+                conversationId: conversation._id,
+                agent: selectedAgent.toLowerCase()
+            };
+
+            // Optimistically add user message
+            dispatch(addMessage({
+                role: "user",
+                content: prompt
+            }));
+
+            setValue("");
+
+            // Get assistant response
+            const data = await sendMessage(payload);
+            dispatch(data.artifacts || [])
+            dispatch(addMessage({
+                role: "assistant",
+                content: data?.answer,
+                images: data?.images
+            }));
+
+        } catch (error) {
+            console.error("Message sending failed:", error);
+        } finally {
+            setLoading(false);
         }
     };
 
-    return (
-        <div className="mx-auto w-full max-w-4xl px-4 pb-5 pt-3 md:px-6">
+    const agents = [
+        {
+            id: "auto",
+            icon: Zap,
+            label: "Auto"
+        },
+        {
+            id: "chat",
+            icon: MessageSquare,
+            label: "Chat"
+        },
+        {
+            id: "coding",
+            icon: Code2,
+            label: "Coding"
+        },
+        {
+            id: "pdf",
+            icon: FileText,
+            label: "PDF"
+        },
+        {
+            id: "ppt",
+            icon: Presentation,
+            label: "PPT"
+        },
+        {
+            id: "image",
+            icon: ImageIcon,
+            label: "Image"
+        },
+        {
+            id: "search",
+            icon: Globe,
+            label: "Search"
+        }
+    ]
 
-            <form
-                onSubmit={handleSubmit}
-                className="rounded-2xl border border-white/[0.09] bg-[#151821] p-3 shadow-[0_12px_45px_rgba(0,0,0,0.18)] transition-colors focus-within:border-indigo-500/40"
-            >
+    return (
+        <div className="w-full overflow-hidden px-3 md:px-5 py-4 border-t border-white/[0.06] bg-[#0d0f14]">
+            <div className="flex flex-col gap-2 bg-white/[0.03] border border-white/[0.07] rounded-2xl px-4 pt-3.5 pb-3">
+                <div className="flex w-[80%] gap-2 pr-2 flex-wrap">
+                    {agents.map((agent) => {
+                        const isActive = selectedAgent === agent.label
+                        const Icon = agent.icon
+                        return (
+                            <div
+                                key = {agent.id}
+                                onClick={() => setSelectedAgent(agent.label)}
+                                    className={`
+                                        flex-shrink-0
+                                        cursor-pointer
+                                        inline-flex
+                                        items-center
+                                        gap-1.5
+                                        px-3
+                                        py-2
+                                        rounded-full
+                                        text-xs
+                                        font-medium
+                                        border
+                                        transition-all
+                                        ${
+                                            isActive
+                                                ? "bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-[0_1px_8px_rgba(99,102,241,.35)]"
+                                                : "bg-white/[0.03] text-slate-400 border-white/[0.06] hover:bg-..."
+                                        }
+                                    `}
+                            >
+                                <Icon size={14}
+                                    className = {
+                                        isActive
+                                        ? "text-white"
+                                        : "text-slate-500"
+                                    } 
+                                />
+                                {agent.label}
+                            </div>
+                        )
+                    })}
+                </div>
 
                 <textarea
-                    value={prompt}
-                    onChange={(e) => setPrompt(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    rows={2}
-                    disabled={disabled || isLoading}
-                    placeholder="Message CortexAI..."
-                    className="max-h-40 min-h-[54px] w-full resize-none border-0 bg-transparent px-1 py-1 text-sm leading-6 text-slate-100 outline-none placeholder:text-slate-600 disabled:opacity-50"
+                    placeholder="Ask Anything..."
+                    onChange={(e) => setValue(e.target.value)}
+                    value={value}
+                    disabled={loading}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendMessage();
+                        }
+                    }}
+                    className="w-full bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden disabled:opacity-50"
+                    rows={3}
                 />
 
-                <div className="flex items-center justify-between pt-2">
-
-                    <div className="flex items-center gap-2">
-
-                        <button
-                            type="button"
-                            disabled
-                            title="File upload coming soon"
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-transparent text-slate-600"
-                        >
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1">
+                        <button type="button" className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer">
                             <Paperclip size={16} />
                         </button>
 
-                        <span className="text-[10px] text-slate-600">
-                            Enter to send · Shift + Enter for a new line
-                        </span>
-
+                        <button type="button" className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer">
+                            <Mic size={16} />
+                        </button>
                     </div>
 
                     <button
-                        type="submit"
-                        disabled={
-                            !prompt.trim() ||
-                            isLoading ||
-                            disabled
-                        }
-                        className="flex h-9 w-9 items-center justify-center rounded-xl border-0 bg-gradient-to-br from-indigo-500 to-violet-700 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
+                        type="button"
+                        onClick={handleSendMessage}
+                        disabled={!value.trim() || loading}
+                        className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer transition-all duration-150 ${
+                            value.trim() && !loading
+                                ? "bg-gradient-to-br from-indigo-500 to-violet-700 hover:opacity-90 text-white"
+                                : "bg-white/[0.05] text-slate-600 cursor-not-allowed"
+                        }`}
                     >
-                        {isLoading
-                            ? <Square size={13} />
-                            : <ArrowUp size={17} />
-                        }
+                        <Send size={15} />
                     </button>
-
                 </div>
-
-            </form>
-
-            <p className="mt-2 text-center text-[10px] text-slate-600">
-                CortexAI can make mistakes. Check important information.
-            </p>
-
+            </div>
         </div>
     );
 }

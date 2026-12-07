@@ -1,78 +1,73 @@
 
-import { useState } from "react";
-import { useSelector } from "react-redux";
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 
-import Nav from "./Nav";
 import MessageList from "./MessageList";
 import ChatInput from "./ChatInput";
-import Artifact from "./Artifact";
+import Nav from "./Nav";
 
-function ChatArea({
-    messages = [],
-    onSendMessage,
-    isLoading = false,
-    artifact = null,
-    onToggleSidebar
-}) {
+import getMessages from "../features/getMessages";
+import { setArtifacts, setMessages } from "../redux/messageSlice";
 
-    const [artifactOpen, setArtifactOpen] = useState(false);
+function ChatArea() {
+    const dispatch = useDispatch();
 
     const { selectedConversation } = useSelector(
         state => state.conversation
     );
 
-    const title =
-        selectedConversation?.title || "New Chat";
+    const conversationId = selectedConversation?._id;
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchMessages = async () => {
+            if (!conversationId) {
+                dispatch(setMessages([]));
+                dispatch(setArtifacts([]));
+                return;
+            }
+
+            try {
+                const data = await getMessages(conversationId);
+                // Ignore outdated requests
+                if (cancelled) return;
+
+                // Only replace messages when the server has messages.
+                // Preserve optimistic messages if the result is empty.
+                if (Array.isArray(data) && data.length > 0) {
+                    dispatch(setMessages(data))
+
+                    const latestArtifactMessage = [...data]
+                        .reverse()
+                        .find(msg=>msg.artifacts && msg.artifacts.length > 0)
+
+                    const artifacts = latestArtifactMessage?.artifacts;
+                    
+                    dispatch(setArtifacts(artifacts || []))
+                }
+
+            } catch (error) {
+                if (!cancelled) {
+                    console.error("Error fetching messages:", error);
+                }
+            }
+        };
+
+        fetchMessages();
+
+        return () => {
+            cancelled = true;
+        };
+
+    }, [conversationId, dispatch]);
 
     return (
-        <main className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden bg-[#0b0d12] text-slate-100">
-
-            {/* Navigation */}
-
-            <Nav
-                title={title}
-                onToggleSidebar={onToggleSidebar}
-                artifactOpen={artifactOpen}
-                onToggleArtifact={() =>
-                    setArtifactOpen(prev => !prev)
-                }
-            />
-
-            <div className="flex min-h-0 flex-1">
-
-                {/* Chat Section */}
-
-                <section className="flex min-w-0 flex-1 flex-col">
-
-                    <MessageList
-                        messages={messages}
-                        isLoading={isLoading}
-                    />
-
-                    <ChatInput
-                        onSendMessage={onSendMessage}
-                        isLoading={isLoading}
-                        disabled={!selectedConversation}
-                    />
-
-                </section>
-
-                {/* Artifact Section */}
-
-                {artifactOpen && (
-                    <div className="hidden h-full w-[min(42%,520px)] min-w-[300px] lg:block">
-
-                        <Artifact
-                            artifact={artifact}
-                            onClose={() => setArtifactOpen(false)}
-                        />
-
-                    </div>
-                )}
-
-            </div>
-
-        </main>
+        <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+            <Nav />
+            <MessageList />
+            <ChatInput />
+        </div>
     );
 }
 
