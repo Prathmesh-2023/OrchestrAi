@@ -2,7 +2,7 @@
 import { Code2, FileText, Globe, ImageIcon, MessageSquare, Mic, Paperclip, Presentation, Send, Zap } from "lucide-react";
 import { useState } from "react";
 import sendMessage from "../features/sendMessage";
-import { addMessage } from "../redux/messageSlice";
+import { addMessage, setArtifacts } from "../redux/messageSlice";
 import { useDispatch, useSelector } from "react-redux";
 
 import { createConversation } from "../features/createConversation.js";
@@ -75,7 +75,7 @@ function ChatInput() {
 
             // Get assistant response
             const data = await sendMessage(payload);
-            dispatch(data.artifacts || [])
+            dispatch(setArtifacts(data.artifacts || []))
             dispatch(addMessage({
                 role: "assistant",
                 content: data?.answer,
