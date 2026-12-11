@@ -79,7 +79,7 @@ export const imageAgent = async (state) => {
         console.log("Image uploaded successfully:", filename)
 
         // 6. Generate a 10-minute presigned URL
-        const downloadUrl = await getFromS3(filename, 10 * 60)
+        const downloadUrl = await getFromS3(filename, 24 * 60)
 
         // 7. Return image to frontend
         return {
