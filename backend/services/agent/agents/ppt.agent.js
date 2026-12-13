@@ -1,8 +1,8 @@
-
 import { getModel } from "../config/llmModels.js";
 import { uploadToS3 } from "../utils/uploadToS3.js";
 import { getFromS3 } from "../utils/getFromS3.js";
 import { generatePpt } from "../utils/generatePpt.js";
+import { deductCredits } from "../utils/deductCredits.js"
 
 export const pptAgent = async (state) => {
     try {
@@ -73,14 +73,14 @@ export const pptAgent = async (state) => {
 
         // Generate presentation content
         const res = await llm.invoke(prompt);
-
         // Clean JSON response
         const content = String(res.content)
             .trim()
             .replace(/^```(?:json)?\s*/i, "")
             .replace(/\s*```$/, "");
-
         const data = JSON.parse(content);
+
+        await deductCredits(state.userId, "ppt")
 
         // Basic validation
         if (

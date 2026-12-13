@@ -5,9 +5,11 @@ import {
     HumanMessage,
     AIMessage
 } from "@langchain/core/messages";
+import { deductCredits } from "../utils/deductCredits.js";
 
 export const chatAgent = async (state) => {
-    try {
+
+    try {    
         const llm = await getModel("chat");
         const history = await getMemory(state.conversationId);
 
@@ -107,6 +109,9 @@ export const chatAgent = async (state) => {
         );
 
         const response = await llm.invoke(messages);
+        
+        // deduct the credits
+        await deductCredits(state.userId, "chat")
 
         // Handle string and structured content
         let content = response?.content;

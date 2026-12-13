@@ -3,6 +3,7 @@ import dotenv from "dotenv"
 import { getModel } from "../config/llmModels.js"
 import { uploadToS3 } from "../utils/uploadToS3.js"
 import { getFromS3 } from "../utils/getFromS3.js"
+import { deductCredits } from "../utils/deductCredits.js"
 
 dotenv.config()
 
@@ -13,7 +14,6 @@ export const imageAgent = async (state) => {
 
         const res = await llm.invoke(`
             You are an elite AI image prompt engineer.
-
             Convert the user's request into a highly detailed image generation prompt.
 
             Requirements:
@@ -54,6 +54,7 @@ export const imageAgent = async (state) => {
                 }
             }
         )
+        await deductCredits(state.userId, "image")
 
         // 3. Extract Base64 image from Cloudflare JSON response
         const base64Image = imageRes.data?.result?.image

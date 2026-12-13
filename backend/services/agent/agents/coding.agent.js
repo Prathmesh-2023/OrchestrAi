@@ -1,4 +1,5 @@
 import { getModel } from "../config/llmModels.js"
+import { deductCredits } from "../utils/deductCredits.js"
 
 export const codingAgent = async (state) => {
     const intentLlm = await getModel("intent")
@@ -115,7 +116,8 @@ export const codingAgent = async (state) => {
             .trim();
 
         const data = JSON.parse(cleanedResponse);
-        console.log(data)
+
+        await deductCredits(state.userId, "coding")
 
         return {
             ...state,
@@ -134,7 +136,6 @@ export const codingAgent = async (state) => {
 
     const res = await llm.invoke(`
         The user's request is:
-
         ${intent}
 
         Return Markdown only.
@@ -152,6 +153,8 @@ export const codingAgent = async (state) => {
     `)
 
     const data = res.content
+    await deductCredits(state.userId, "coding")
+
     return {
         ...state,
         aiResponse: data,
