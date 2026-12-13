@@ -8,7 +8,7 @@ const protect = async (req, res, next) => {
             return res.status(401).json({message:"Unauthorized access"})
         }
 
-        const key = `session:${sessionId}`;
+        const key = `session-${sessionId}`;
         const session = await redis.get(key)
 
         if(!session) {
