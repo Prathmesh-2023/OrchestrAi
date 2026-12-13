@@ -8,6 +8,8 @@ export const agent = async (req, res) => {
 
     try {
         const { prompt, conversationId, agent } = req.body;
+        const file = req.file
+        const userId = req.headers["x-user-id"]
 
         if (typeof prompt !== "string" || !prompt.trim() || !conversationId) {
             return res.status(400).json({
@@ -30,7 +32,9 @@ export const agent = async (req, res) => {
         const result = await graph.invoke({
             prompt,
             conversationId,
-            agent
+            agent,
+            userId,
+            file
         });
 
         const response = result?.aiResponse;
