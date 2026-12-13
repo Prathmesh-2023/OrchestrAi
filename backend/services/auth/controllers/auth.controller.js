@@ -1,8 +1,8 @@
-
 import { app } from "../config/firebase.js"
 import { getAuth } from "firebase-admin/auth"
 import User from "../models/user.model.js"
 import redis from "../../../shared/redis/redis.js"
+import crypto from "crypto";
 
 export const login = async(req, res) => {
     try {
@@ -22,11 +22,16 @@ export const login = async(req, res) => {
         }
 
         const sessionId = crypto.randomUUID()
-        await redis.set(`session:${sessionId}`, JSON.stringify({
+        await redis.set(`user-session-${user._id}`,sessionId, "EX", 7*24*60*60)
+        await redis.set(`session-${sessionId}`, JSON.stringify({
             userId: user._id.toString(),
             name: user.name,
             email: user.email,
-            avatar: user.avatar
+            avatar: user.avatar,
+            plan: user.plan,
+            credits: user.credits,
+            totalCredits: user.totalCredits,
+            planExpiresAt: user.planExpiresAt
         }), "EX", 7*24*60*60)
 
         res.cookie("session", sessionId, {
@@ -48,7 +53,7 @@ export const login = async(req, res) => {
 export const logOut = async (req, res)=>{
     try {
         const sessionId = req.cookies?.session
-        await redis.del(`session:${sessionId}`) 
+        await redis.del(`session-${sessionId}`) 
 
         res.clearCookie("session")
 
@@ -60,8 +65,119 @@ export const logOut = async (req, res)=>{
 
 export const updateUserPayment = async (req, res)=>{
     try {
-        
+        const {plan, credits, userId} = req.body
+        const user = await User.findById(userId)
+        if(!user) {
+            return res.status(404).json({message:"User not found."})
+        }
+        user.plan = plan
+        user.credits += credits
+        user.totalCredits += credits
+        user.planExpiresAt = new Date(Date.now() + 30*24*60*60*1000)
+        await user.save()
+
+        const sessionId = await redis.get(`user-session-${user?._id}`)
+        await redis.set(`session-${sessionId}`, JSON.stringify({
+            userId: user._id,
+            name: user.name,
+            email: user.email,
+            avatar: user.avatar,
+            plan: user.plan,
+            credits: user.credits,
+            totalCredits: user.totalCredits,
+            planExpiresAt: user.planExpiresAt
+        }), "EX", 7*24*60*60)
+
+        return res.status(200).json({success: true})
+
     } catch (error) {
-        
+        return res.status(500).json({message: `update user payment error ${error}`})
     }
 }
+
+const COST = {
+  chat: 1,
+  search: 5,
+  coding: 10,
+  pdf: 10,
+  ppt: 10,
+  image: 10
+};
+
+export const deductCredits = async (req, res) => {
+  try {
+    const { userId, agent } = req.body;
+
+    if (!userId || !agent || !Object.hasOwn(COST, agent)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid userId or agent"
+      });
+    }
+
+    const requiredCredits = COST[agent];
+
+    // Atomically deduct only when sufficient credits exist.
+    const user = await User.findOneAndUpdate(
+      {
+        _id: userId,
+        credits: { $gte: requiredCredits }
+      },
+      {
+        $inc: { credits: -requiredCredits }
+      },
+      { new: true }
+    );
+
+    if (!user) {
+      const existingUser = await User.exists({ _id: userId });
+
+      if (!existingUser) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found"
+        });
+      }
+
+      return res.status(400).json({
+        success: false,
+        message: "Not enough credits"
+      });
+    }
+
+    // Keep Redis session data synchronized.
+    const sessionId = await redis.get(`user-session-${user._id}`);
+
+    if (sessionId) {
+      await redis.set(
+        `session-${sessionId}`,
+        JSON.stringify({
+          userId: user._id.toString(),
+          name: user.name,
+          email: user.email,
+          avatar: user.avatar,
+          plan: user.plan,
+          credits: user.credits,
+          totalCredits: user.totalCredits,
+          planExpiresAt: user.planExpiresAt
+        }),
+        "EX",
+        7 * 24 * 60 * 60
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      credits: user.credits,
+      deducted: requiredCredits
+    });
+
+  } catch (error) {
+    console.error("Deduct credits error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error"
+    });
+  }
+};
