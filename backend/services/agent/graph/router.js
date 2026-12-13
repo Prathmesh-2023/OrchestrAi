@@ -10,6 +10,20 @@ export const router = async (state) => {
         }
     }
 
+    if(state.file.mimetype === "application/pdf") {
+        return {
+            ...state,
+            agent: "pdfRag"
+        }
+    }
+
+    if(state.file.mimetype.startsWith("image/")) {
+        return {
+            ...state,
+            agent: "imageAnalyzer"
+        }
+    }
+
     const llm = await getModel("router")
     const prompt = `You are an agent router.
 
@@ -73,5 +87,4 @@ export const router = async (state) => {
                        .trim()
                        .toLowerCase()
     }
-
 }

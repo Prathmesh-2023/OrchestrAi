@@ -7,6 +7,8 @@ import { codingAgent } from "../agents/coding.agent.js";
 import { pdfAgent } from "../agents/pdf.agent.js";
 import { pptAgent } from "../agents/ppt.agent.js";
 import { imageAgent } from "../agents/image.agent.js";
+import { imageAnalyzer } from "../agents/imageAnalyzer.agent.js";
+import { pdfRag } from "../agents/pdfRag.agent.js";
 
 const workflow = new StateGraph(AgentState)
 
@@ -17,12 +19,14 @@ workflow.addNode("coding", codingAgent)
 workflow.addNode("pdf", pdfAgent)
 workflow.addNode("ppt", pptAgent)
 workflow.addNode("image", imageAgent)
+workflow.addNode("pdfRag", pdfRag)
+workflow.addNode("imageAnalyzer", imageAnalyzer)
 
 workflow.addEdge(START, "router")
 workflow.addConditionalEdges(
     "router",
     (state)=> 
-        ["chat", "search", "coding", "pdf", "ppt", "image"]
+        ["chat", "search", "coding", "pdf", "ppt", "image", "pdfRag", "imageAnalyzer"]
             .includes(state.agent)
             ? state.agent
             : "chat",
@@ -32,14 +36,19 @@ workflow.addConditionalEdges(
         coding: "coding",
         pdf: "pdf",
         ppt: "ppt",
-        image: "image"
+        image: "image",
+        pdfRag: "pdfRag",
+        imageAnalyzer: "imageAnalyzer"
     }
 )
+
 workflow.addEdge("search", "chat")
 workflow.addEdge("chat", END)
 workflow.addEdge("coding", END)
 workflow.addEdge("pdf", END)
 workflow.addEdge("ppt", END)
 workflow.addEdge("image", END)
+workflow.addEdge("pdfRag", END)
+workflow.addEdge("imageAnalyzer", END)
 
 export const graph = workflow.compile()
