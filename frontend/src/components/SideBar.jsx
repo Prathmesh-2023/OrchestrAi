@@ -23,11 +23,12 @@ import {
 } from "../redux/conversationSlice.js";
 
 import { setUserData } from "../redux/userSlice.js";
+import { BillingDrawer } from "./BillingDrawer.jsx";
 
 function SideBar() {
     const [collapsed, setCollapsed] = useState(true);
     const [imageError, setImageError] = useState(false);
-
+    const [showBilling, setShowBilling] = useState(false)
     const dispatch = useDispatch();
 
     const {
@@ -242,6 +243,7 @@ function SideBar() {
                         {/* Actions */}
                         <div className="flex gap-1">
                             <button
+                                onClick={()=>setShowBilling(true)}
                                 type="button"
                                 title="Coins"
                                 className="flex items-center justify-center w-7 h-7 rounded-lg text-yellow-600 hover:bg-white/[0.08]"
@@ -268,8 +270,12 @@ function SideBar() {
                     </button>
                 )}
             </div>
+
+            <BillingDrawer
+            open={showBilling}
+            onClose={()=>setShowBilling(false)}
+            />
         </aside>
     );
 }
-
 export default SideBar;
