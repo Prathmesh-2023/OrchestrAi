@@ -1,8 +1,8 @@
 
-import { Code2, FileText, Globe, ImageIcon, MessageSquare, Mic, Paperclip, Presentation, Send, X, Zap } from "lucide-react";
-import { useState } from "react";
+import { Code2, FileText, Globe, ImageIcon, MessageSquare, Mic, MicOff, Paperclip, Presentation, Send, X, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
 import sendMessage from "../features/sendMessage";
-import { addMessage, setArtifacts } from "../redux/messageSlice";
+import { addMessage, setArtifacts, setIsLoading } from "../redux/messageSlice";
 import { useDispatch, useSelector } from "react-redux";
 import { createConversation } from "../features/createConversation.js";
 import { updateConversation } from "../features/updateConversation.js";
@@ -18,15 +18,61 @@ function ChatInput() {
     const [value, setValue] = useState("");
     const [loading, setLoading] = useState(false);
     const [selectedAgent, setSelectedAgent] = useState("Auto")
+    const { message, isLoading } = useSelector(state => state.message)
     const { selectedConversation } = useSelector(
         state => state.conversation
     );
     const [selectedFile, setSelectedFile] = useState(null)
+    const [listening, setListening] = useState(false)
+    const recognitionRef = useRef(null)
     const fileRef = useRef(null)
     const dispatch = useDispatch();
 
+    useEffect(()=>{
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+
+        if(!SpeechRecognition) return;
+        
+        const recognition = new SpeechRecognition()
+        recognition.lang = "en-US"
+        recognition.interimResults = true
+        recognition.continuous = true
+
+        recognition.onresult = (event)=>{
+            let transcript = ""
+
+            for (let index = event.resultIndex; index < event.results.length; index++) {
+                
+                transcript = event.results[index][0].transcript
+            }
+            setValue(transcript)
+        }
+
+        recognition.onend = ()=>{
+            setListening(false)
+        }
+
+        recognitionRef.current = recognition
+    }, [])
+
+    const toggleMic = ()=>{
+        if(!recognitionRef.current) {
+            alert("speech recognition not supported")
+        }
+
+        if(listening) {
+            recognitionRef.current.stop()
+            setListening(false)
+        }
+        else {
+            recognitionRef.current.start()
+            setListening(true)
+        }
+    }
+
     const handleSendMessage = async () => {
         const prompt = value.trim();
+        dispatch(setIsLoading(true))
 
         if (!prompt || loading) return;
 
@@ -70,7 +116,9 @@ function ChatInput() {
             formData.append("prompt", prompt)
             formData.append("conversationId", conversation._id)
             formData.append("agent", selectedAgent.toLowerCase())
-            formData.append("file", selectedFile)
+            if(selectedFile) {
+                formData.append("file", selectedFile)
+            }
 
             // Optimistically add user message
             dispatch(addMessage({
@@ -83,6 +131,7 @@ function ChatInput() {
 
             // Get assistant response
             const data = await sendMessage(formData);
+            dispatch(setIsLoading(false))
             dispatch(setArtifacts(data.artifacts || []))
             dispatch(addMessage({
                 role: "assistant",
@@ -239,15 +288,19 @@ function ChatInput() {
                             <Paperclip size={16} />
                         </button>
 
-                        <button type="button" className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer">
-                            <Mic size={16} />
+                        <button 
+                        onClick={toggleMic}
+                        type="button" 
+                        className={`flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 cursor-pointer ${
+                            listening ? "bg-red-500 text-white" : "text-slate-600 hover:bg-white/[0.05]"
+                        }`}>
+                            { listening ? <Mic size={16} /> : <MicOff size={16}/>}
                         </button>
                     </div>
-
                     <button
                         type="button"
                         onClick={handleSendMessage}
-                        disabled={!value.trim() || loading}
+                        disabled={!value.trim() || loading && isLoading}
                         className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer transition-all duration-150 ${
                             value.trim() && !loading
                                 ? "bg-gradient-to-br from-indigo-500 to-violet-700 hover:opacity-90 text-white"
