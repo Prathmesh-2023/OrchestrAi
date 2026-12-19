@@ -1,0 +1,184 @@
+name: OrchestrAI deployment
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+
+jobs:
+  deploy-backend:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Detect changes
+      - name: Detect Changed Services
+        id: changes
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            gateway:
+              - 'backend/gateway/**'
+            auth:
+              - 'backend/services/auth/**'
+            chat:
+              - 'backend/services/chat/**'
+            agent:
+              - 'backend/services/agent/**'
+            billing:
+              - 'backend/services/billing/**'
+            shared:
+              - 'backend/shared/**'
+
+      # Configure AWS
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Gateway
+      - name: Build, Tag and Push Gateway
+        if: steps.changes.outputs.gateway == 'true' || steps.changes.outputs.shared == 'true'
+        run: |
+          docker build \
+            -f backend/gateway/DockerFile \
+            -t gateway:latest \
+            backend
+
+          docker tag gateway:latest \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/gateway:latest
+
+          docker push \
+            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/gateway:latest
+
+      # Other backend services
+      - name: Build, Tag and Push Changed Services
+        env:
+          AUTH: ${{ steps.changes.outputs.auth }}
+          CHAT: ${{ steps.changes.outputs.chat }}
+          AGENT: ${{ steps.changes.outputs.agent }}
+          BILLING: ${{ steps.changes.outputs.billing }}
+          SHARED: ${{ steps.changes.outputs.shared }}
+        run: |
+          for service in auth chat agent billing; do
+            if [ "${!service^^}" = "true" ] || [ "$SHARED" = "true" ]; then
+
+              echo "Building $service..."
+
+              docker build \
+                -f backend/services/$service/DockerFile \
+                -t $service-service:latest \
+                backend
+
+              docker tag $service-service:latest \
+                $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$service-service:latest
+
+              docker push \
+                $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$service-service:latest
+
+            else
+              echo "Skipping $service: no changes."
+            fi
+          done
+
+      # Deploy only changed services
+      - name: Deploy Gateway
+        if: steps.changes.outputs.gateway == 'true' || steps.changes.outputs.shared == 'true'
+        run: |
+          aws ecs update-service \
+            --cluster ${{ secrets.ECS_CLUSTER }} \
+            --service ${{ secrets.GATEWAY_SERVICE }} \
+            --force-new-deployment
+
+      - name: Deploy Auth
+        if: steps.changes.outputs.auth == 'true' || steps.changes.outputs.shared == 'true'
+        run: |
+          aws ecs update-service \
+            --cluster ${{ secrets.ECS_CLUSTER }} \
+            --service ${{ secrets.AUTH_SERVICE }} \
+            --force-new-deployment
+
+      - name: Deploy Chat
+        if: steps.changes.outputs.chat == 'true' || steps.changes.outputs.shared == 'true'
+        run: |
+          aws ecs update-service \
+            --cluster ${{ secrets.ECS_CLUSTER }} \
+            --service ${{ secrets.CHAT_SERVICE }} \
+            --force-new-deployment
+
+      - name: Deploy Agent
+        if: steps.changes.outputs.agent == 'true' || steps.changes.outputs.shared == 'true'
+        run: |
+          aws ecs update-service \
+            --cluster ${{ secrets.ECS_CLUSTER }} \
+            --service ${{ secrets.AGENT_SERVICE }} \
+            --force-new-deployment
+
+      - name: Deploy Billing
+        if: steps.changes.outputs.billing == 'true' || steps.changes.outputs.shared == 'true'
+        run: |
+          aws ecs update-service \
+            --cluster ${{ secrets.ECS_CLUSTER }} \
+            --service ${{ secrets.BILLING_SERVICE }} \
+            --force-new-deployment
+
+  # Frontend
+  deploy-frontend:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect Frontend Changes
+        id: frontend_changes
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+
+      - name: Build Frontend
+        if: steps.frontend_changes.outputs.frontend == 'true'
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Configure AWS credentials
+        if: steps.frontend_changes.outputs.frontend == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Upload to S3
+        if: steps.frontend_changes.outputs.frontend == 'true'
+        run: |
+          aws s3 sync \
+            frontend/dist \
+            s3://${{ secrets.S3_BUCKET }} \
+            --delete
+
+      - name: Invalidate CloudFront
+        if: steps.frontend_changes.outputs.frontend == 'true'
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --paths "/*"
