@@ -3,11 +3,13 @@ import { uploadToS3 } from "../utils/uploadToS3.js";
 import { getFromS3 } from "../utils/getFromS3.js";
 import { generatePpt } from "../utils/generatePpt.js";
 import { deductCredits } from "../utils/deductCredits.js"
+import { checkLimit } from "../config/agentLimit.js";
 
 export const pptAgent = async (state) => {
     try {
-        const llm = await getModel("ppt");
+        await checkLimit(state.userId, "ppt")
 
+        const llm = await getModel("ppt");
         const prompt = `
         You are an expert presentation designer and visual storyteller.
 
@@ -134,7 +136,7 @@ _Link expires in 10 minutes._
 
         return {
             ...state,
-            aiResponse: "Failed to generate PPT. Please try again."
+            aiResponse: error?.data?.message || "Failed to generate PPT. Please try again."
         };
     }
 };
