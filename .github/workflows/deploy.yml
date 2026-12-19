@@ -94,6 +94,23 @@ jobs:
             fi
           done
 
+      - name: Validate ECS Secrets
+        env:
+          ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
+          GATEWAY_SERVICE: ${{ secrets.GATEWAY_SERVICE }}
+          AUTH_SERVICE: ${{ secrets.AUTH_SERVICE }}
+          CHAT_SERVICE: ${{ secrets.CHAT_SERVICE }}
+          AGENT_SERVICE: ${{ secrets.AGENT_SERVICE }}
+          BILLING_SERVICE: ${{ secrets.BILLING_SERVICE }}
+        run: |
+          for name in ECS_CLUSTER GATEWAY_SERVICE AUTH_SERVICE CHAT_SERVICE AGENT_SERVICE BILLING_SERVICE; do
+          if [ -z "${!name}" ]; then
+              echo "❌ $name is EMPTY or unavailable"
+          else
+              echo "✅ $name is configured"
+          fi
+          done
+
       # Deploy only changed services
       - name: Deploy Gateway
         if: steps.changes.outputs.gateway == 'true' || steps.changes.outputs.shared == 'true'
