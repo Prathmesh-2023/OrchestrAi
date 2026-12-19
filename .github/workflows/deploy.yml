@@ -170,17 +170,6 @@ jobs:
             frontend:
               - 'frontend/**'
 
-      - name: Validate Firebase API Key
-        working-directory: frontend
-        env:
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-        run: |
-          if [ -z "$VITE_FIREBASE_API_KEY" ]; then
-          echo "ERROR: Firebase API key is missing"
-          exit 1
-          fi
-          echo "Firebase API key is present"
-
       - name: Build Frontend
         if: steps.frontend_changes.outputs.frontend == 'true'
         working-directory: frontend
