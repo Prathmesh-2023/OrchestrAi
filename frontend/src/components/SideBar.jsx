@@ -8,7 +8,9 @@ import {
     MessageSquare,
     User,
     Coins,
-    LogOut
+    LogOut,
+    Menu,
+    X
 } from "lucide-react";
 
 import { useDispatch, useSelector } from "react-redux";
@@ -28,7 +30,9 @@ import { BillingDrawer } from "./BillingDrawer.jsx";
 function SideBar() {
     const [collapsed, setCollapsed] = useState(true);
     const [imageError, setImageError] = useState(false);
-    const [showBilling, setShowBilling] = useState(false)
+    const [showBilling, setShowBilling] = useState(false);
+    const [mobileOpen, setMobileOpen] = useState(false);
+
     const dispatch = useDispatch();
 
     const {
@@ -54,6 +58,8 @@ function SideBar() {
 
     // Create conversation
     const handleCreateConversation = async () => {
+        setMobileOpen(false);
+
         try {
             const data = await createConversation();
             if (!data) return;
@@ -68,6 +74,7 @@ function SideBar() {
     // Select conversation
     const handleSelectConversation = (conversation) => {
         dispatch(setSelectConversation(conversation));
+        setMobileOpen(false);
     };
 
     // Logout
@@ -78,14 +85,16 @@ function SideBar() {
             dispatch(setUserData(null));
             dispatch(setConversations([]));
             dispatch(setSelectConversation(null));
+            setMobileOpen(false);
         } catch (error) {
             console.error("Logout failed:", error);
         }
     };
 
-    // Conversation list component
+    // Conversation list
     const ConversationList = ({ compact = false }) => (
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2.5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+
             {conversations.map(conv => {
                 const isActive =
                     selectedConversation?._id === conv?._id;
@@ -120,40 +129,13 @@ function SideBar() {
                     </button>
                 );
             })}
+
         </div>
     );
 
-    // Collapsed sidebar
-    if (collapsed) {
-        return (
-            <aside className="hidden lg:flex flex-col items-center w-[56px] h-screen shrink-0 bg-[#0d0f14] border-r border-white/[0.06] py-4 gap-1">
-
-                <button
-                    type="button"
-                    title="Expand sidebar"
-                    onClick={() => setCollapsed(false)}
-                    className="flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.05]"
-                >
-                    <PanelRight size={19} />
-                </button>
-
-                <button
-                    type="button"
-                    title="New chat"
-                    onClick={()=>dispatch(setSelectConversation(null))}
-                    className="flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.05]"
-                >
-                    <Plus size={19} />
-                </button>
-
-                <ConversationList compact />
-            </aside>
-        );
-    }
-
-    // Expanded sidebar
-    return (
-        <aside className="fixed lg:static inset-y-0 left-0 z-50 flex flex-col w-[270px] h-screen shrink-0 bg-[#0d0f14] border-r border-white/[0.06]">
+    // Expanded sidebar content
+    const SidebarContent = ({ isMobile = false }) => (
+        <div className="flex flex-col h-full bg-[#0d0f14]">
 
             {/* Header */}
             <div className="flex items-center gap-2.5 px-4 py-4 border-b border-white/[0.06]">
@@ -167,19 +149,28 @@ function SideBar() {
                     <PanelLeftIcon size={17} />
                 </button>
 
+                {isMobile && (
+                    <button
+                        type="button"
+                        onClick={() => setMobileOpen(false)}
+                        className="lg:hidden flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05]"
+                    >
+                        <X size={17} />
+                    </button>
+                )}
+
                 <span className="flex-1 text-base font-semibold text-slate-100">
                     CortexAI
                 </span>
 
                 <span className="text-[10px] font-medium text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full">
-                    free
+                    {userData?.plan || "free"}
                 </span>
 
                 <button
                     type="button"
                     title="New conversation"
-                    onClick={()=>dispatch(setSelectConversation(null))}
-
+                    onClick={handleCreateConversation}
                     className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.05]"
                 >
                     <PenSquare size={15} />
@@ -190,7 +181,7 @@ function SideBar() {
             <div className="px-4 pt-4 pb-1">
                 <button
                     type="button"
-                    onClick={()=>dispatch(setSelectConversation(null))}
+                    onClick={handleCreateConversation}
                     className="w-full flex items-center justify-center gap-2 text-sm font-medium text-white bg-gradient-to-br from-indigo-500 to-violet-700 rounded-xl py-[10px] hover:opacity-90 transition-opacity"
                 >
                     <Plus size={15} />
@@ -236,14 +227,14 @@ function SideBar() {
                                 {userData.name || "User"}
                             </p>
                             <p className="text-[11px] text-slate-500">
-                                Free Plan
+                                { `${userData?.plan}` || "free plan"}
                             </p>
                         </div>
 
                         {/* Actions */}
                         <div className="flex gap-1">
                             <button
-                                onClick={()=>setShowBilling(true)}
+                                onClick={() => setShowBilling(true)}
                                 type="button"
                                 title="Coins"
                                 className="flex items-center justify-center w-7 h-7 rounded-lg text-yellow-600 hover:bg-white/[0.08]"
@@ -271,11 +262,74 @@ function SideBar() {
                 )}
             </div>
 
+        </div>
+    );
+
+    return (
+        <>
+            {/* Mobile menu button - always available */}
+            <button
+                className="lg:hidden fixed top-3.5 left-4 z-40 flex items-center justify-center w-8 h-8 rounded-lg bg-[#0d0f14] border border-white/[0.06] text-slate-400 hover:text-slate-200 transition-colors duration-150 cursor-pointer"
+                onClick={() => setMobileOpen(true)}
+            >
+                <Menu size={14} />
+            </button>
+
+            {/* Mobile backdrop */}
+            {mobileOpen && (
+                <div
+                    onClick={() => setMobileOpen(false)}
+                    className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+                />
+            )}
+
+            {/* Mobile sidebar */}
+            <aside
+                className={`lg:hidden fixed inset-y-0 left-0 z-50 flex flex-col w-[270px] h-screen bg-[#0d0f14] border-r border-white/[0.06] transition-transform duration-300 ${
+                    mobileOpen ? "translate-x-0" : "-translate-x-full"
+                }`}
+            >
+                <SidebarContent isMobile={true} />
+            </aside>
+
+            {/* Desktop collapsed sidebar */}
+            {collapsed && (
+                <aside className="hidden lg:flex flex-col items-center w-[56px] h-screen shrink-0 bg-[#0d0f14] border-r border-white/[0.06] py-4 gap-1">
+                    <button
+                        type="button"
+                        title="Expand sidebar"
+                        onClick={() => setCollapsed(false)}
+                        className="flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.05]"
+                    >
+                        <PanelRight size={19} />
+                    </button>
+                    <button
+                        type="button"
+                        title="New chat"
+                        onClick={handleCreateConversation}
+                        className="flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.05]"
+                    >
+                        <Plus size={19} />
+                    </button>
+
+                    <ConversationList compact />
+                </aside>
+            )}
+
+            {/* Desktop expanded sidebar */}
+            {!collapsed && (
+                <aside className="hidden lg:flex static flex-col w-[270px] h-screen shrink-0 bg-[#0d0f14] border-r border-white/[0.06]">
+                    <SidebarContent />
+                </aside>
+            )}
+
+            {/* Billing drawer */}
             <BillingDrawer
-            open={showBilling}
-            onClose={()=>setShowBilling(false)}
+                open={showBilling}
+                onClose={() => setShowBilling(false)}
             />
-        </aside>
+        </>
     );
 }
+
 export default SideBar;
