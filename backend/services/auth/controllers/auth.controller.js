@@ -18,7 +18,29 @@ export const login = async(req, res) => {
                 name: decoded.name,
                 email: decoded.email,
                 avatar: decoded.picture
-            })
+            });
+        } else {
+            // Repair accounts created before credit defaults existed.
+            let updated = false;
+
+            if (user.plan == null) {
+                user.plan = "free";
+                updated = true;
+            }
+
+            if (user.credits == null) {
+                user.credits = 100;
+                updated = true;
+            }
+
+            if (user.totalCredits == null) {
+                user.totalCredits = 100;
+                updated = true;
+            }
+
+            if (updated) {
+                await user.save();
+            }
         }
 
         const sessionId = crypto.randomUUID()
@@ -63,37 +85,75 @@ export const logOut = async (req, res)=>{
     }
 }
 
-export const updateUserPayment = async (req, res)=>{
+
+export const updateUserPayment = async (req, res) => {
     try {
-        const {plan, credits, userId} = req.body
-        const user = await User.findById(userId)
-        if(!user) {
-            return res.status(404).json({message:"User not found."})
+        const { plan, credits, userId } = req.body;
+
+        if (!userId || !plan || !Number.isFinite(credits) || credits <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid payment details"
+            });
         }
-        user.plan = plan
-        user.credits += credits
-        user.totalCredits += credits
-        user.planExpiresAt = new Date(Date.now() + 30*24*60*60*1000)
-        await user.save()
 
-        const sessionId = await redis.get(`user-session-${user?._id}`)
-        await redis.set(`session-${sessionId}`, JSON.stringify({
-            userId: user._id,
-            name: user.name,
-            email: user.email,
-            avatar: user.avatar,
-            plan: user.plan,
+        const user = await User.findById(userId);
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found"
+            });
+        }
+
+        // Backfill missing fields for older accounts.
+        if (user.credits == null) user.credits = 100;
+        if (user.totalCredits == null) user.totalCredits = 100;
+
+        user.plan = plan;
+        user.credits += credits;
+        user.totalCredits += credits;
+        user.planExpiresAt = new Date(
+            Date.now() + 30 * 24 * 60 * 60 * 1000
+        );
+
+        await user.save();
+
+        // Update Redis only if a session exists.
+        const sessionId = await redis.get(`user-session-${user._id}`);
+
+        if (sessionId) {
+            await redis.set(
+                `session-${sessionId}`,
+                JSON.stringify({
+                    userId: user._id.toString(),
+                    name: user.name,
+                    email: user.email,
+                    avatar: user.avatar,
+                    plan: user.plan,
+                    credits: user.credits,
+                    totalCredits: user.totalCredits,
+                    planExpiresAt: user.planExpiresAt
+                }),
+                "EX",
+                7 * 24 * 60 * 60
+            );
+        }
+
+        return res.status(200).json({
+            success: true,
             credits: user.credits,
-            totalCredits: user.totalCredits,
-            planExpiresAt: user.planExpiresAt
-        }), "EX", 7*24*60*60)
-
-        return res.status(200).json({success: true})
+            totalCredits: user.totalCredits
+        });
 
     } catch (error) {
-        return res.status(500).json({message: `update user payment error ${error}`})
+        console.error("Update user payment error:", error);
+
+        return res.status(500).json({
+            message: "Internal server error"
+        });
     }
-}
+};
+
 
 const COST = {
   chat: 1,
