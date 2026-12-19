@@ -100,7 +100,7 @@ export const chatAgent = async (state) => {
             `
             : state.prompt;
 
-        messages.push(new HumanMessage(state.prompt));
+        messages.push(new HumanMessage(userMessage));
 
         // Debug the final message content
         console.log(
@@ -108,29 +108,58 @@ export const chatAgent = async (state) => {
             messages[messages.length - 1].content
         );
 
-        const response = await llm.invoke(messages);
-        
-        // deduct the credits
-        await deductCredits(state.userId, "chat")
+        // 1. Generate AI response
+        let response;
 
-        // Handle string and structured content
-        let content = response?.content;
+        try {
+            response = await llm.invoke(messages);
+        } catch (error) {
+            console.error("========== ACTUAL LLM ERROR ==========");
+            console.error("Status:", error.status || error.response?.status);
+            console.error("Message:", error.message);
+            console.error("======================================");
 
-        if (typeof content !== "string" || !content.trim()) {
-            console.warn("LLM returned empty content.");
-            content = "I couldn't generate a response. Could you rephrase that?";
+            return {
+                ...state,
+                aiResponse: "AI provider failed to generate a response."
+            };
         }
 
+        // 2. Extract response
+        const content = typeof response?.content === "string"
+            ? response.content
+            : "";
+
+        if (!content.trim()) {
+            return {
+                ...state,
+                aiResponse: "AI returned an empty response."
+            };
+        }
+
+        // 3. Deduct credits
+        try {
+            await deductCredits(state.userId, "chat");
+        } catch (error) {
+            console.error("========== CREDIT ERROR ==========");
+            console.error("Status:", error.response?.status);
+            console.error("Details:", error.response?.data);
+            console.error("==================================");
+
+            return {
+                ...state,
+                aiResponse: "Not enough credits. Please upgrade your plan."
+            };
+        }
+
+        // 4. Return response
         return {
             ...state,
-            aiResponse:
-                typeof content === "string" && content.trim()
-                    ? content
-                    : "Sorry, I didn't quite get that. Could you try again?"
+            aiResponse: content
         };
 
     } catch (error) {
-        console.error("========== LLM ERROR ==========");
+        console.error("========== CHAT AGENT ERROR ==========");
         console.error("Status:", error.response?.status);
         console.error(
             "Provider response:",

@@ -67,32 +67,42 @@ jobs:
       # Other backend services
       - name: Build, Tag and Push Changed Services
         env:
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
           AUTH: ${{ steps.changes.outputs.auth }}
           CHAT: ${{ steps.changes.outputs.chat }}
           AGENT: ${{ steps.changes.outputs.agent }}
           BILLING: ${{ steps.changes.outputs.billing }}
           SHARED: ${{ steps.changes.outputs.shared }}
+
         run: |
           for service in auth chat agent billing; do
-            if [ "${!service^^}" = "true" ] || [ "$SHARED" = "true" ]; then
+
+          FLAG_VAR=$(echo "$service" | tr '[:lower:]' '[:upper:]')
+          FLAG="${!FLAG_VAR}"
+
+          if [ "$FLAG" = "true" ] || [ "$SHARED" = "true" ]; then
 
               echo "Building $service..."
 
               docker build \
-                -f backend/services/$service/DockerFile \
-                -t $service-service:latest \
-                backend
+              -f backend/services/$service/DockerFile \
+              -t $service-service:latest \
+              backend
 
               docker tag $service-service:latest \
-                $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$service-service:latest
+              $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$service-service:latest
 
               docker push \
-                $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$service-service:latest
+              $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$service-service:latest
 
-            else
+          else
               echo "Skipping $service: no changes."
-            fi
+          fi
+
           done
+
+        shell: bash
 
       - name: Validate ECS Secrets
         env:
