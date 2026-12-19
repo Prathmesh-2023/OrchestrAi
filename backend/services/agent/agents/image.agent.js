@@ -4,11 +4,15 @@ import { getModel } from "../config/llmModels.js"
 import { uploadToS3 } from "../utils/uploadToS3.js"
 import { getFromS3 } from "../utils/getFromS3.js"
 import { deductCredits } from "../utils/deductCredits.js"
+import { checkLimit } from "../config/agentLimit.js"
 
 dotenv.config()
 
 export const imageAgent = async (state) => {
     try {
+
+        await checkLimit(state.userId, "image")
+        
         // 1. Enhance user's image prompt using LLM
         const llm = await getModel("image")
 
@@ -105,7 +109,7 @@ export const imageAgent = async (state) => {
 
         return {
             ...state,
-            aiResponse: "Failed to generate image. Please try again.",
-        }
+            aiResponse: error?.data?.message || "Failed to generate image. Please try again."
+        };
     }
 }
