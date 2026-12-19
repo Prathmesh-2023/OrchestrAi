@@ -155,6 +155,8 @@ jobs:
 
       - name: Build Frontend
         if: steps.frontend_changes.outputs.frontend == 'true'
+        env:
+          VITE_SERVER_URL: ${{ secrets.VITE_SERVER_URL }}
         run: |
           cd frontend
           npm ci
