@@ -130,9 +130,14 @@ export const chatAgent = async (state) => {
         };
 
     } catch (error) {
-        console.error("LLM ERROR STATUS:", error.response?.status);
-        console.error("LLM ERROR DATA:", error.response?.data);
-        console.error("LLM ERROR MESSAGE:", error.message);
+        console.error("========== LLM ERROR ==========");
+        console.error("Status:", error.response?.status);
+        console.error(
+            "Provider response:",
+            JSON.stringify(error.response?.data, null, 2)
+        );
+        console.error("Message:", error.message);
+        console.error("===============================");        
 
         return {
             ...state,
