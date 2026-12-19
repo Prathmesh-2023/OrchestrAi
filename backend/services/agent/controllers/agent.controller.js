@@ -3,7 +3,7 @@ import axios from "axios";
 import { graph } from "../graph/graph.js";
 import { addMessage } from "../config/memory.js";
 
-export const agent = async (req, res) => {
+export const agent = async (req, res, next) => {
     let stage = "initialization";
 
     try {
@@ -73,8 +73,6 @@ export const agent = async (req, res) => {
         console.error(`AGENT ERROR AT: ${stage}`);
         console.error("ERROR MESSAGE:", error.message);
 
-        return res.status(200).json({
-            aiResponse: "Sorry, I couldn't process that. Please try again."
-        });
+        next(error)
     }
 };
