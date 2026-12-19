@@ -69,6 +69,10 @@ htmlcov/
 models/
 checkpoints/
 
+# Allow backend Auth Mongoose models
+!backend/services/auth/models/
+!backend/services/auth/models/user.model.js
+
 # ---- RAG / Vector Stores / Local Data ----
 chroma_db/
 vector_store/
