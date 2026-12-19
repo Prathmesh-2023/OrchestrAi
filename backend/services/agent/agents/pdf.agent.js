@@ -3,9 +3,13 @@ import { generatePdf } from "../utils/generatePDF.js";
 import { uploadToS3 } from "../utils/uploadToS3.js"
 import { getFromS3 } from "../utils/getFromS3.js"
 import { deductCredits } from "../utils/deductCredits.js"
+import { checkLimit } from "../config/agentLimit.js";
 
 export const pdfAgent = async (state) => {
     try {
+
+        await checkLimit(state.userId, "pdf")
+        
         const llm = await getModel("pdf")
         const prompt = `
         You are an expert document writer.
@@ -59,7 +63,7 @@ _Link expires in 24 hours._
         console.log(error)
         return {
             ...state,
-            aiResponse: "Failed to generate PDF."
-        }
+            aiResponse: error?.data?.message || "Failed to generate PDF."
+        };
     }
 }
