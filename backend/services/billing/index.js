@@ -7,6 +7,11 @@ dotenv.config()
 
 const port = process.env.PORT 
 
+console.log("========== BILLING CONTAINER STARTED ==========");
+console.log("SERVICE: BILLING");
+console.log("PROCESS:", process.pid);
+console.log("REDIS ENV:", process.env.REDIS_HOST || "NOT CONFIGURED");
+
 const app = express()
 app.use(express.json())
 app.use("/", router)
