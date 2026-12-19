@@ -6,19 +6,19 @@ import {
     AIMessage
 } from "@langchain/core/messages";
 import { deductCredits } from "../utils/deductCredits.js";
+import { checkLimit } from "../config/agentLimit.js";
 
 export const chatAgent = async (state) => {
 
     try {    
+
+        await checkLimit(state.userId, "chat")
+
         const llm = await getModel("chat");
         const history = await getMemory(state.conversationId);
-
         const tavilyData = state.searchResults;
-
         const searchResults = tavilyData?.results || [];
-
         const hasSearchResults = searchResults.length > 0;
-
         const searchContext = hasSearchResults
             ? `
                 Tavily Summary:
@@ -134,7 +134,7 @@ export const chatAgent = async (state) => {
 
         return {
             ...state,
-            aiResponse: "I'm having trouble generating a response right now. Please try again."
+            aiResponse: error?.data?.message || "I'm having trouble generating a response right now. Please try again."
         };
     }
 };
