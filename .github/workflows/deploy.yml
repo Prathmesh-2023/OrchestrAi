@@ -121,6 +121,22 @@ jobs:
           fi
           done
 
+      - name: Sync Firebase credentials to AWS Secrets Manager
+        if: steps.changes.outputs.auth == 'true' || steps.changes.outputs.shared == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+          echo "Firebase credentials secret is missing"
+          exit 1
+          fi
+
+          aws secretsmanager put-secret-value \
+          --secret-id orchestrai/firebase-service-account \
+          --secret-string "$FIREBASE_SERVICE_ACCOUNT" \
+          --region "$AWS_REGION"
+        shell: bash
+
       # Deploy only changed services
       - name: Deploy Gateway
         if: steps.changes.outputs.gateway == 'true' || steps.changes.outputs.shared == 'true'
