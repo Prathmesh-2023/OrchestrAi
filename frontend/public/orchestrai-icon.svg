@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="orchestrai-gradient" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#0B1020"/>
+  <path d="M21 18.5 32 12l11 6.5v13L32 38l-11-6.5v-13Z" fill="url(#orchestrai-gradient)" opacity=".22"/>
+  <path d="M21 18.5 32 12l11 6.5v13L32 38l-11-6.5v-13Z" fill="none" stroke="url(#orchestrai-gradient)" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M32 38v14M21 31.5 12 37M43 31.5l9 5" fill="none" stroke="url(#orchestrai-gradient)" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="32" cy="54" r="5" fill="#22D3EE"/>
+  <circle cx="10" cy="38" r="5" fill="#8B5CF6"/>
+  <circle cx="54" cy="38" r="5" fill="#8B5CF6"/>
+  <path d="M28.2 20.5h7.6a3.8 3.8 0 1 1 0 7.6h-7.6a3.8 3.8 0 1 1 0-7.6Z" fill="#F8FAFC"/>
+</svg>
