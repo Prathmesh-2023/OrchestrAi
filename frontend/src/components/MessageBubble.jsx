@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -27,15 +26,8 @@ function MessageBubble({ role, content, images = [] }) {
     };
 
     return (
-        <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-            <div
-                className={`w-fit max-w-[92vw] md:max-w-[72%] px-4 py-2.5 rounded-2xl break-words overflow-hidden leading-relaxed
-                    ${
-                        isUser
-                            ? "bg-gradient-to-br from-indigo-500 to-violet-700 text-white rounded-tr-sm"
-                            : "text-slate-200 rounded-tl-sm"
-                    }`}
-            >
+        <div className={`message-row ${isUser ? "is-user" : "is-assistant"}`}>
+            <div className={`message-body ${isUser ? "" : "w-full"}`}>
                 {/* Images */}
                 {Array.isArray(images) && images.length > 0 && (
                     <div className="flex flex-wrap gap-3 mt-4">
@@ -54,7 +46,7 @@ function MessageBubble({ role, content, images = [] }) {
                 )}
 
                 {/* Markdown Content */}
-                <div className="prose prose-invert max-w-none prose-p:leading-relaxed prose-pre:overflow-x-auto prose-a:text-indigo-400">
+                <div className="max-w-none">
                     <Markdown
                         remarkPlugins={[remarkGfm]}
                         components={{
@@ -119,7 +111,7 @@ function MessageBubble({ role, content, images = [] }) {
                                     href={href}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-indigo-400 underline inline-flex items-center gap-1"
+                                    className="underline underline-offset-2 inline-flex items-center gap-1"
                                 >
                                     {children}
                                     <ExternalLink size={14} />
@@ -134,7 +126,7 @@ function MessageBubble({ role, content, images = [] }) {
                                 if (!language) {
                                     return (
                                         <code
-                                            className="px-1.5 py-0.5 rounded bg-white/10 text-indigo-300"
+                                            className="inline-code"
                                             {...props}
                                         >
                                             {children}
@@ -143,9 +135,9 @@ function MessageBubble({ role, content, images = [] }) {
                                 }
 
                                 return (
-                                    <div className="not-prose my-4 overflow-hidden rounded-xl border border-white/10 bg-[#111318]">
+                                    <div className="code-block">
                                         {/* Code Header */}
-                                        <div className="flex items-center justify-between bg-[#1b1d24] border-b border-white/10 px-4 py-2">
+                                        <div className="code-block-header">
                                             <span className="uppercase text-xs text-slate-400">
                                                 {language}
                                             </span>
@@ -176,7 +168,7 @@ function MessageBubble({ role, content, images = [] }) {
                                             customStyle={{
                                                 margin: 0,
                                                 padding: "16px",
-                                                background: "#0d1117",
+                                                background: "transparent",
                                                 fontSize: "13px",
                                                 lineHeight: "1.6",
                                                 borderRadius: 0
