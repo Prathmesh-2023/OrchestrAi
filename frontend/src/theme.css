@@ -1,0 +1,27 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap');
+:root{--bg:#101113;--sidebar:#0b0c0d;--surface:#18191c;--surface-quiet:#141518;--text:#ededee;--secondary:#b4b5ba;--muted:#85868d;--hairline:rgba(255,255,255,.075);--brand:#ededee}
+body,.wordmark,.empty-title{font-family:Geist,ui-sans-serif,system-ui,sans-serif}
+pre,code,.inline-code{font-family:"Geist Mono",ui-monospace,monospace}
+.workspace-header{background:var(--bg)}
+.sidebar-section-label{text-transform:none;letter-spacing:0;font-weight:500;font-size:12px}
+.conversation-row.is-active::before{display:none}
+.conversation-row.is-active{box-shadow:inset 0 0 0 1px var(--hairline)}
+.new-chat-row{border-color:var(--hairline);background:var(--surface)}
+.new-chat-row:hover{border-color:rgba(255,255,255,.18);background:#1f2023}
+.empty-title{font-size:36px;font-weight:600;letter-spacing:-.035em}
+.composer{border-radius:16px;box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 16px 40px -20px #000}
+.composer:focus-within{box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 16px 40px -20px #000,0 0 0 3px var(--accent-soft)}
+.composer-dock{background:var(--bg)}
+.send-button{background:var(--text);color:var(--bg)}
+.mode-rail{border-color:transparent;background:transparent}
+.mode-rail::before{border-color:var(--hairline);background:rgba(255,255,255,.07)}
+.mode-button.is-active svg{color:var(--accent)}
+.code-block{background:#0c0d0f}
+.message-row.is-user .message-body{border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.message-body{min-width:0;overflow-wrap:anywhere}
+.message-body h1,.message-body h2,.message-body h3{letter-spacing:-.02em}
+.login-backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(8px)}
+.login-card{animation:empty-enter 320ms var(--ease) both}
+::selection{background:rgba(157,180,255,.3)}
+.composer{container-type:inline-size}
+@media (min-width:768px){@container (max-width:600px){.mode-button:not(.is-active) span{display:none}}}
