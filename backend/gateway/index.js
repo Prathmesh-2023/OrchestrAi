@@ -28,6 +28,14 @@ app.use("/api/chat", protect, proxyWithHeader(process.env.CHAT_SERVICE))
 app.use("/api/agent", protect, proxyWithHeader(process.env.AGENT_SERVICE))
 app.use("/api/billing", protect, proxyWithHeader(process.env.BILLING_SERVICE))
 app.get("/api/me", protect, getCurrentUser)
+app.get("/api/health", (req, res) => {
+    res.set("Cache-Control", "no-store")
+    res.status(200).json({
+        status: "healthy",
+        service: "gateway",
+        timestamp: new Date().toISOString()
+    })
+})
 app.get("/", (req, res) => {
     res.json({ message: "Hello! Gateway is running" });
 });
