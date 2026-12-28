@@ -1,4 +1,3 @@
-
 import express from "express";
 import dotenv from "dotenv";
 import proxy from "express-http-proxy";
@@ -23,7 +22,15 @@ app.use(cors({
 
 app.use(morgan("dev"))
 app.use(cookieParser());
-app.use("/api/auth", proxy(process.env.AUTH_SERVICE));
+// Only the browser-facing auth routes are public. Everything else on the auth
+// service (update-plan, deduct-credits, future routes) is internal.
+const PUBLIC_AUTH_ROUTES = new Set(["POST /login", "GET /logout"]);
+const publicAuthOnly = (req, res, next) =>
+    PUBLIC_AUTH_ROUTES.has(`${req.method} ${req.path}`)
+        ? next()
+        : res.status(404).json({ message: "Not found" });
+
+app.use("/api/auth", publicAuthOnly, proxy(process.env.AUTH_SERVICE));
 app.use("/api/chat", protect, proxyWithHeader(process.env.CHAT_SERVICE))
 app.use("/api/agent", protect, proxyWithHeader(process.env.AGENT_SERVICE))
 app.use("/api/billing", protect, proxyWithHeader(process.env.BILLING_SERVICE))
