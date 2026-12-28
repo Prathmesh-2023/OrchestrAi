@@ -70,8 +70,7 @@ models/
 checkpoints/
 
 # Allow backend Auth Mongoose models
-!backend/services/auth/models/
-!backend/services/auth/models/user.model.js
+!backend/services/*/models/
 
 # ---- RAG / Vector Stores / Local Data ----
 chroma_db/
