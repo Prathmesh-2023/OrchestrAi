@@ -34,8 +34,29 @@ const groqHigh = new ChatGroq({
     apiKey
 })
 
+// PPT models: capped output, reasoning effort tuned to the job.
+const pptWriter = new ChatGroq({
+    model: "openai/gpt-oss-20b",
+    apiKey,
+    temperature: 0.4,
+    maxTokens: 6000,
+    reasoningEffort: "low"
+})
+
+const pptPlanner = new ChatGroq({
+    model: "openai/gpt-oss-120b",
+    apiKey,
+    temperature: 0.4,
+    maxTokens: 2000,
+    reasoningEffort: "medium"
+})
+
 export const getModel=async (agent)=> {
     switch (agent) {
+        case "pptWrite":
+            return pptWriter;
+        case "pptPlan":
+            return pptPlanner;
         case "chat":
             return groqLow;
         case "search":
