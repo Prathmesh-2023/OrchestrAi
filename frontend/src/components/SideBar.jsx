@@ -1,48 +1,61 @@
-
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-    PanelLeftIcon,
-    PanelRight,
-    PenSquare,
-    Plus,
-    MessageSquare,
-    User,
     Coins,
     LogOut,
     Menu,
+    PanelLeft,
+    PanelRight,
+    Plus,
+    User,
     X
 } from "lucide-react";
-
 import { useDispatch, useSelector } from "react-redux";
+
 import { getConversations } from "../features/getConversations.js";
 import { createConversation } from "../features/createConversation.js";
 import { logOut } from "../features/logOut.js";
-
-import {
-    addConversation,
-    setConversations,
-    setSelectConversation
-} from "../redux/conversationSlice.js";
-
+import { addConversation, setConversations, setSelectConversation } from "../redux/conversationSlice.js";
 import { setUserData } from "../redux/userSlice.js";
 import { BillingDrawer } from "./BillingDrawer.jsx";
+
+function LogoMark() {
+    return (
+        <svg className="brand-mark" width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+            <path d="M3 6.5h8.5L21.5 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            <path d="M3 13h8.5L21.5 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            <path d="M3 19.5h8.5L21.5 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            <circle cx="22" cy="13" r="1.6" fill="currentColor" />
+        </svg>
+    );
+}
+
+const getConversationTimestamp = (conversation) => (
+    conversation?.updatedAt || conversation?.createdAt || conversation?.timestamp || conversation?.date
+);
+
+const getDateLabel = (timestamp) => {
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return null;
+
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+
+    if (date.toDateString() === today.toDateString()) return "Today";
+    if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+};
 
 function SideBar() {
     const [collapsed, setCollapsed] = useState(true);
     const [imageError, setImageError] = useState(false);
     const [showBilling, setShowBilling] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
-
+    const drawerRef = useRef(null);
     const dispatch = useDispatch();
-
-    const {
-        conversations = [],
-        selectedConversation
-    } = useSelector(state => state.conversation);
-
+    const { conversations = [], selectedConversation } = useSelector(state => state.conversation);
     const { userData } = useSelector(state => state.user);
 
-    // Fetch conversations
     useEffect(() => {
         const fetchConversations = async () => {
             try {
@@ -52,18 +65,43 @@ function SideBar() {
                 console.error("Failed to fetch conversations:", error);
             }
         };
-
         fetchConversations();
     }, [dispatch]);
 
-    // Create conversation
+    useEffect(() => {
+        if (!mobileOpen) return undefined;
+        const previousFocus = document.activeElement;
+        const onKeyDown = (event) => {
+            if (event.key === "Escape") {
+                setMobileOpen(false);
+                return;
+            }
+            if (event.key !== "Tab") return;
+            const focusable = drawerRef.current?.querySelectorAll("button, [href], input, textarea, [tabindex]:not([tabindex='-1'])");
+            if (!focusable?.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        };
+        document.addEventListener("keydown", onKeyDown);
+        drawerRef.current?.querySelector("button")?.focus();
+        return () => {
+            document.removeEventListener("keydown", onKeyDown);
+            if (previousFocus instanceof HTMLElement) previousFocus.focus();
+        };
+    }, [mobileOpen]);
+
     const handleCreateConversation = async () => {
         setMobileOpen(false);
-
         try {
             const data = await createConversation();
-            if (!data) return;
-
+            if (!data || Array.isArray(data)) return;
             dispatch(addConversation(data));
             dispatch(setSelectConversation(data));
         } catch (error) {
@@ -71,17 +109,9 @@ function SideBar() {
         }
     };
 
-    // Select conversation
-    const handleSelectConversation = (conversation) => {
-        dispatch(setSelectConversation(conversation));
-        setMobileOpen(false);
-    };
-
-    // Logout
     const handleLogout = async () => {
         try {
             await logOut();
-
             dispatch(setUserData(null));
             dispatch(setConversations([]));
             dispatch(setSelectConversation(null));
@@ -91,243 +121,126 @@ function SideBar() {
         }
     };
 
-    // Conversation list
+    const groupedConversations = (() => {
+        const hasTimestamps = conversations.some(item => getConversationTimestamp(item));
+        if (!hasTimestamps) return [{ label: null, items: conversations }];
+
+        const groups = new Map();
+        conversations.forEach((conversation) => {
+            const label = getDateLabel(getConversationTimestamp(conversation)) || "Recents";
+            if (!groups.has(label)) groups.set(label, []);
+            groups.get(label).push(conversation);
+        });
+        return Array.from(groups, ([label, items]) => ({ label, items }));
+    })();
+
     const ConversationList = ({ compact = false }) => (
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2.5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-
-            {conversations.map(conv => {
-                const isActive =
-                    selectedConversation?._id === conv?._id;
-
-                return (
-                    <button
-                        key={conv._id}
-                        type="button"
-                        title={conv.title || "New Chat"}
-                        onClick={() => handleSelectConversation(conv)}
-                        className={`flex items-center ${
-                            compact
-                                ? "justify-center w-10 h-10 mx-auto"
-                                : "w-full gap-2.5 px-3 py-2.5"
-                        } mb-1 rounded-xl border transition-colors ${
-                            isActive
-                                ? "bg-indigo-500/10 border-indigo-500/25 text-indigo-400"
-                                : "bg-transparent border-transparent text-slate-400 hover:bg-white/[0.05] hover:text-white"
-                        }`}
-                    >
-                        <MessageSquare
-                            size={17}
-                            strokeWidth={1.8}
-                            className="block shrink-0"
-                        />
-
-                        {!compact && (
-                            <span className="text-[13px] font-medium truncate">
-                                {conv.title || "New Chat"}
-                            </span>
-                        )}
-                    </button>
-                );
-            })}
-
+        <div className="conversation-list flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 pb-2">
+            {groupedConversations.map((group) => (
+                <div key={group.label || "all-conversations"}>
+                    {group.label && !compact && <div className="conversation-date">{group.label}</div>}
+                    {group.items.map((conversation) => {
+                        const isActive = selectedConversation?._id === conversation?._id;
+                        const title = conversation.title || "New chat";
+                        return (
+                            <button
+                                key={conversation._id}
+                                type="button"
+                                title={title}
+                                aria-current={isActive ? "page" : undefined}
+                                onClick={() => {
+                                    dispatch(setSelectConversation(conversation));
+                                    setMobileOpen(false);
+                                }}
+                                className={`conversation-row ${isActive ? "is-active" : ""}`}
+                            >
+                                <span className="conversation-row-label">{compact ? title.slice(0, 1).toUpperCase() : title}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            ))}
         </div>
     );
 
-    // Expanded sidebar content
     const SidebarContent = ({ isMobile = false }) => (
-        <div className="flex flex-col h-full bg-[#0d0f14]">
-
-            {/* Header */}
-            <div className="flex items-center gap-2.5 px-4 py-4 border-b border-white/[0.06]">
-
-                <button
-                    type="button"
-                    title="Collapse sidebar"
-                    onClick={() => setCollapsed(true)}
-                    className="hidden lg:flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.05]"
-                >
-                    <PanelLeftIcon size={17} />
-                </button>
-
+        <div className="flex h-full flex-col">
+            <div className="sidebar-header flex items-center gap-3">
                 {isMobile && (
-                    <button
-                        type="button"
-                        onClick={() => setMobileOpen(false)}
-                        className="lg:hidden flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05]"
-                    >
+                    <button type="button" className="icon-button" onClick={() => setMobileOpen(false)} aria-label="Close navigation">
                         <X size={17} />
                     </button>
                 )}
+                <LogoMark />
+                <span className="sidebar-wordmark wordmark flex-1 text-[16px] tracking-[-.02em]">OrchestrAI</span>
+                {!isMobile && (
+                    <button type="button" className="sidebar-collapse icon-button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar">
+                        <PanelLeft size={17} />
+                    </button>
+                )}
+            </div>
 
-                <span className="flex-1 text-base font-semibold text-slate-100">
-                    CortexAI
-                </span>
-
-                <span className="text-[10px] font-medium text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full">
-                    {userData?.plan || "free"}
-                </span>
-
-                <button
-                    type="button"
-                    title="New conversation"
-                    onClick={handleCreateConversation}
-                    className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.05]"
-                >
-                    <PenSquare size={15} />
+            <div className="px-3 pt-4">
+                <button type="button" onClick={handleCreateConversation} className="new-chat-row" aria-label="Start a new chat">
+                    <Plus size={17} />
+                    <span className="new-chat-label">New chat</span>
                 </button>
             </div>
 
-            {/* New Chat */}
-            <div className="px-4 pt-4 pb-1">
-                <button
-                    type="button"
-                    onClick={handleCreateConversation}
-                    className="w-full flex items-center justify-center gap-2 text-sm font-medium text-white bg-gradient-to-br from-indigo-500 to-violet-700 rounded-xl py-[10px] hover:opacity-90 transition-opacity"
-                >
-                    <Plus size={15} />
-                    New Chat
-                </button>
-            </div>
-
-            {/* Conversation heading */}
-            <div className="px-5 pt-4 pb-2 text-[10.5px] font-semibold uppercase tracking-widest text-slate-600">
-                {conversations.length ? "Recents" : "No Recent Conversations"}
-            </div>
-
-            {/* Conversation list */}
+            <div className="sidebar-section-label">{conversations.length ? "Recents" : "No recent conversations"}</div>
             <ConversationList />
 
-            {/* Divider */}
-            <div className="mx-2.5 h-px bg-white/[0.06]" />
-
-            {/* User profile */}
-            <div className="px-3.5 py-3.5">
+            <div className="sidebar-footer">
                 {userData ? (
-                    <div className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 hover:bg-white/[0.05]">
-
-                        {/* Avatar */}
-                        <div className="shrink-0">
+                    <div className="profile-row">
+                        <div className="profile-avatar">
                             {userData.avatar && !imageError ? (
-                                <img
-                                    src={userData.avatar}
-                                    alt="User avatar"
-                                    className="w-9 h-9 rounded-[10px] object-cover"
-                                    onError={() => setImageError(true)}
-                                />
-                            ) : (
-                                <div className="w-9 h-9 rounded-[10px] bg-white/[0.06] flex items-center justify-center">
-                                    <User size={15} className="text-slate-400" />
-                                </div>
-                            )}
+                                <img src={userData.avatar} alt="User avatar" onError={() => setImageError(true)} />
+                            ) : <User size={16} />}
                         </div>
-
-                        {/* User details */}
-                        <div className="flex-1 min-w-0">
-                            <p className="text-[13.5px] font-semibold text-slate-300 truncate">
-                                {userData.name || "User"}
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                                { `${userData?.plan}` || "free plan"}
-                            </p>
+                        <div className="profile-copy">
+                            <div className="profile-name">{userData.name || "User"}</div>
+                            <div className="profile-plan">{userData.plan || "free"} plan</div>
                         </div>
-
-                        {/* Actions */}
-                        <div className="flex gap-1">
-                            <button
-                                onClick={() => setShowBilling(true)}
-                                type="button"
-                                title="Coins"
-                                className="flex items-center justify-center w-7 h-7 rounded-lg text-yellow-600 hover:bg-white/[0.08]"
-                            >
+                        <div className="profile-actions">
+                            <button type="button" className="icon-button" onClick={() => setShowBilling(true)} aria-label="Credits and billing" title="Credits and billing">
                                 <Coins size={16} />
                             </button>
-
-                            <button
-                                type="button"
-                                title="Logout"
-                                onClick={handleLogout}
-                                className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:bg-white/[0.08] hover:text-white"
-                            >
+                            <button type="button" className="icon-button" onClick={handleLogout} aria-label="Log out" title="Log out">
                                 <LogOut size={16} />
                             </button>
                         </div>
                     </div>
                 ) : (
-                    <button
-                        type="button"
-                        className="w-full flex items-center justify-center text-sm text-slate-200 bg-white/[0.05] border border-white/[0.08] rounded-xl py-2.5"
-                    >
-                        Login
-                    </button>
+                    <div className="profile-row"><span className="profile-plan">Not signed in</span></div>
                 )}
             </div>
-
         </div>
     );
 
     return (
         <>
-            {/* Mobile menu button - always available */}
-            <button
-                className="lg:hidden fixed top-3.5 left-4 z-40 flex items-center justify-center w-8 h-8 rounded-lg bg-[#0d0f14] border border-white/[0.06] text-slate-400 hover:text-slate-200 transition-colors duration-150 cursor-pointer"
-                onClick={() => setMobileOpen(true)}
-            >
-                <Menu size={14} />
+            <button type="button" className="mobile-menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
+                <Menu size={17} />
             </button>
 
-            {/* Mobile backdrop */}
-            {mobileOpen && (
-                <div
-                    onClick={() => setMobileOpen(false)}
-                    className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
-                />
-            )}
-
-            {/* Mobile sidebar */}
-            <aside
-                className={`lg:hidden fixed inset-y-0 left-0 z-50 flex flex-col w-[270px] h-screen bg-[#0d0f14] border-r border-white/[0.06] transition-transform duration-300 ${
-                    mobileOpen ? "translate-x-0" : "-translate-x-full"
-                }`}
-            >
-                <SidebarContent isMobile={true} />
+            {mobileOpen && <div className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
+            <aside ref={drawerRef} className={`mobile-drawer ${mobileOpen ? "is-open" : ""}`} aria-label="Mobile navigation">
+                <SidebarContent isMobile />
             </aside>
 
-            {/* Desktop collapsed sidebar */}
-            {collapsed && (
-                <aside className="hidden lg:flex flex-col items-center w-[56px] h-screen shrink-0 bg-[#0d0f14] border-r border-white/[0.06] py-4 gap-1">
-                    <button
-                        type="button"
-                        title="Expand sidebar"
-                        onClick={() => setCollapsed(false)}
-                        className="flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.05]"
-                    >
-                        <PanelRight size={19} />
-                    </button>
-                    <button
-                        type="button"
-                        title="New chat"
-                        onClick={handleCreateConversation}
-                        className="flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.05]"
-                    >
-                        <Plus size={19} />
-                    </button>
+            <aside className={`sidebar-shell hidden lg:flex h-full shrink-0 flex-col ${collapsed ? "sidebar-collapsed" : ""}`} aria-label="Sidebar">
+                <SidebarContent />
+                {collapsed && (
+                    <div className="absolute left-0 top-0 flex h-14 w-[68px] items-center justify-center">
+                        <button type="button" className="icon-button" onClick={() => setCollapsed(false)} aria-label="Expand sidebar" title="Expand sidebar">
+                            <PanelRight size={18} />
+                        </button>
+                    </div>
+                )}
+            </aside>
 
-                    <ConversationList compact />
-                </aside>
-            )}
-
-            {/* Desktop expanded sidebar */}
-            {!collapsed && (
-                <aside className="hidden lg:flex static flex-col w-[270px] h-screen shrink-0 bg-[#0d0f14] border-r border-white/[0.06]">
-                    <SidebarContent />
-                </aside>
-            )}
-
-            {/* Billing drawer */}
-            <BillingDrawer
-                open={showBilling}
-                onClose={() => setShowBilling(false)}
-            />
+            <BillingDrawer open={showBilling} onClose={() => setShowBilling(false)} />
         </>
     );
 }
