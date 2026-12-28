@@ -65,6 +65,11 @@
     animation: downtime-status 3.2s ease-in-out infinite;
 }
 
+.downtime-sleep-mark {
+    color: rgba(214, 206, 255, 0.74);
+    text-shadow: 0 0 12px rgba(186, 230, 253, 0.38);
+}
+
 .downtime-particle-one {
     left: 14%;
     top: 37%;
