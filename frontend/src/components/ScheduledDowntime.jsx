@@ -49,9 +49,9 @@ const pad = (value) => String(value).padStart(2, "0");
 
 function RechargeVisual({ reducedMotion }) {
     const sleepMarks = [
-        { label: "Z", className: "-right-1 top-0 text-[15px]", delay: 0, drift: -5 },
-        { label: "z", className: "right-5 -top-4 text-[12px]", delay: 0.7, drift: 4 },
-        { label: "z", className: "left-4 -top-2 text-[10px]", delay: 1.3, drift: -3 }
+        { label: "Z", className: "-right-1 top-0 text-[18px]", delay: 0, drift: -6 },
+        { label: "z", className: "right-7 -top-5 text-[15px]", delay: 1.1, drift: 5 },
+        { label: "z", className: "left-3 -top-1 text-[13px]", delay: 2.1, drift: -4 }
     ];
 
     return (
@@ -72,7 +72,7 @@ function RechargeVisual({ reducedMotion }) {
             {sleepMarks.map(({ label, className, delay, drift }) => (
                 <motion.span
                     key={`${label}-${delay}`}
-                    className={`absolute z-10 font-medium leading-none text-sky-100/60 ${className}`}
+                    className={`downtime-sleep-mark absolute z-10 font-semibold leading-none ${className}`}
                     animate={reducedMotion ? undefined : { opacity: [0, 0.7, 0], y: [5, -10, -23], x: [0, drift, drift * 0.4] }}
                     transition={{ duration: 5.5, delay, repeat: Infinity, ease: "easeOut" }}
                 >
@@ -113,8 +113,6 @@ function RechargeVisual({ reducedMotion }) {
                     <svg viewBox="0 0 12 6" className="absolute bottom-2.5 h-1.5 w-3 text-sky-200/50 sm:bottom-4" fill="none">
                         <path d="M1.5 1.5C3.5 4.2 8.5 4.2 10.5 1.5" stroke="currentColor" strokeLinecap="round" strokeWidth="1.2" />
                     </svg>
-                    <span className="absolute bottom-2.5 left-2 h-1 w-1 rounded-full bg-sky-200/30 sm:bottom-4" />
-                    <span className="absolute bottom-2.5 right-2 h-1 w-1 rounded-full bg-sky-200/30 sm:bottom-4" />
                 </motion.div>
                 <motion.div
                     className="absolute -bottom-2 h-2 w-16 rounded-full bg-sky-200/20 blur-md"
