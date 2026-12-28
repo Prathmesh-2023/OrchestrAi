@@ -1,5 +1,4 @@
-
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState, useEffect } from "react";
 
 const Thinking_Labels = [
@@ -13,8 +12,8 @@ const Thinking_Labels = [
 ];
 
 function LoadingAnimation() {
-
     const [labelIndex, setLabelIndex] = useState(0);
+    const reduceMotion = useReducedMotion();
 
     useEffect(() => {
         const interval = setInterval(() => {
@@ -27,89 +26,51 @@ function LoadingAnimation() {
     const label = Thinking_Labels[labelIndex];
 
     return (
-        <div className="flex items-center gap-3 max-w-[85%] py-2">
+        <div className="flex items-center gap-3 py-2" role="status" aria-label="Generating a response">
 
-            {/* Animated Orb */}
-            <div className="relative w-9 h-9 flex items-center justify-center shrink-0">
-
-                {/* Expanding Ripples */}
-                {[0, 0.6, 1.2].map((delay, i) => (
-                    <motion.div
-                        key={i}
-                        className="absolute w-3 h-3 rounded-full border border-cyan-400/70"
-                        animate={{
-                            scale: [0.5, 2.5, 3.2],
-                            opacity: [0.6, 0.2, 0]
-                        }}
-                        transition={{
-                            duration: 2.4,
-                            repeat: Infinity,
-                            delay,
-                            ease: "easeOut"
-                        }}
+            {/* Orb with expanding ripples */}
+            <div className="relative w-9 h-9 flex items-center justify-center shrink-0" aria-hidden="true">
+                {!reduceMotion && [0, 0.6, 1.2].map((delay) => (
+                    <motion.span
+                        key={delay}
+                        className="absolute w-3 h-3 rounded-full border border-white/40"
+                        animate={{ scale: [0.5, 2.3, 2.9], opacity: [0.55, 0.18, 0] }}
+                        transition={{ duration: 2.4, repeat: Infinity, delay, ease: "easeOut" }}
                     />
                 ))}
-
-                {/* Core */}
                 <motion.span
-                    className="relative w-2.5 h-2.5 rounded-full bg-gradient-to-br from-cyan-300 via-indigo-300 to-violet-400"
-                    style={{
-                        boxShadow: "0 0 14px rgba(125,211,252,0.65)"
-                    }}
-                    animate={{
-                        scale: [1, 1.3, 1],
-                        opacity: [0.8, 1, 0.8]
-                    }}
-                    transition={{
-                        duration: 1.8,
-                        repeat: Infinity,
-                        ease: "easeInOut"
-                    }}
+                    className="relative w-2 h-2 rounded-full"
+                    style={{ background: "var(--text)", boxShadow: "0 0 12px rgba(237,237,238,.45)" }}
+                    animate={reduceMotion ? undefined : { scale: [1, 1.3, 1], opacity: [0.75, 1, 0.75] }}
+                    transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
                 />
-
             </div>
 
-            {/* Animated Labels */}
-            <div className="flex items-center overflow-hidden min-h-[24px]">
-
+            {/* Rotating labels with a per-letter shimmer */}
+            <div className="flex items-center overflow-hidden min-h-[24px]" aria-hidden="true">
                 <AnimatePresence mode="wait">
-
                     <motion.div
                         key={label}
                         className="flex items-center"
-                        initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
+                        initial={reduceMotion ? false : { opacity: 0, y: 7, filter: "blur(4px)" }}
                         animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                        exit={{ opacity: 0, y: -7, filter: "blur(4px)" }}
-                        transition={{
-                            duration: 0.35,
-                            ease: "easeInOut"
-                        }}
+                        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -7, filter: "blur(4px)" }}
+                        transition={{ duration: 0.35, ease: "easeInOut" }}
                     >
-
                         {label.split("").map((ch, i) => (
                             <motion.span
                                 key={i}
-                                className="text-[13px] font-medium tracking-wide text-slate-400 whitespace-pre"
-                                animate={{
-                                    opacity: [0.45, 1, 0.45]
-                                }}
-                                transition={{
-                                    duration: 1.5,
-                                    repeat: Infinity,
-                                    ease: "easeInOut",
-                                    delay: i * 0.045
-                                }}
+                                className="text-[13px] font-medium whitespace-pre"
+                                style={{ color: "var(--secondary)" }}
+                                animate={reduceMotion ? undefined : { opacity: [0.45, 1, 0.45] }}
+                                transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut", delay: i * 0.045 }}
                             >
-                                {ch === " " ? "\u00A0" : ch}
+                                {ch}
                             </motion.span>
                         ))}
-
                     </motion.div>
-
                 </AnimatePresence>
-
             </div>
-
         </div>
     );
 }
