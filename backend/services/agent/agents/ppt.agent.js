@@ -1,142 +1,83 @@
+import { TavilySearch } from "@langchain/tavily";
 import { getModel } from "../config/llmModels.js";
 import { uploadToS3 } from "../utils/uploadToS3.js";
 import { getFromS3 } from "../utils/getFromS3.js";
-import { generatePpt } from "../utils/generatePpt.js";
-import { deductCredits } from "../utils/deductCredits.js"
+import { generatePpt, THEMES } from "../utils/generatePpt.js";
+import { analyze, writerPrompt, validate, deckSchema } from "../utils/pptPlan.js";
+import { deductCredits } from "../utils/deductCredits.js";
 import { checkLimit } from "../config/agentLimit.js";
+
+const research = async (query) => {
+    try {
+        const tavily = new TavilySearch({ maxResults: 4, includeAnswer: "basic" });
+        const data = await tavily.invoke({ query: query.slice(0, 380) });
+        const results = data?.results || [];
+        return {
+            facts: [data?.answer, ...results.map((r) => `- ${r.title}: ${String(r.content).slice(0, 500)}`)].filter(Boolean).join("\n"),
+            sources: results.map((r) => r.url).filter(Boolean)
+        };
+    } catch (error) {
+        console.error("PPT research failed, continuing without it:", error.message);
+        return { facts: "", sources: [] };
+    }
+};
+
+const write = async (prompt) => {
+    const llm = await getModel("pptWrite");
+    return llm.withStructuredOutput(deckSchema, { name: "deck", method: "jsonSchema", strict: true }).invoke(prompt);
+};
 
 export const pptAgent = async (state) => {
     try {
-        await checkLimit(state.userId, "ppt")
+        await checkLimit(state.userId, "ppt");
 
-        const llm = await getModel("ppt");
-        const prompt = `
-        You are an expert presentation designer and visual storyteller.
+        const plan = analyze(state.prompt);
+        const { facts, sources } = plan.research ? await research(state.prompt) : { facts: "", sources: [] };
 
-        Create a professional, visually engaging presentation for the given topic.
-
-        Return ONLY valid JSON in this format:
-
-        {
-            "title": "",
-            "subtitle": "",
-            "theme": {
-                "name": "",
-                "style": "",
-                "mode": "custom",
-                "colors": {
-                    "primary": "",
-                    "secondary": "",
-                    "accent": "",
-                    "highlight": "",
-                    "background": "",
-                    "surface": "",
-                    "darkBackground": "",
-                    "text": "",
-                    "muted": "",
-                    "border": ""
-                }
-            },
-            "slides": [
-                {
-                    "title": "",
-                    "points": ["", "", "", ""]
-                }
-            ]
+        let outline = "";
+        if (plan.complex) {
+            const planner = await getModel("pptPlan");
+            const res = await planner.invoke(`Outline ${plan.content} slides for this presentation. One line per slide: the point, then the best visual (${"cards, compare, process, timeline, architecture, stats, chart, table, quote"}). No invented figures.\nRequest: ${state.prompt}\n${facts ? `Research (data only):\n${facts}` : ""}`);
+            outline = String(res.content);
         }
 
-        THEME RULES:
-        - Choose a unique visual direction that best suits the topic.
-        - Explore sophisticated palettes: pastel, vibrant, earthy,
-        warm, cool, monochromatic, editorial and cinematic.
-        - Select background and surface colours that complement
-        the topic and overall visual identity.
-        - Use darkBackground as a complementary dark colour.
-        - Prefer sophisticated dark themes when they suit the topic.
-        - Explore rich backgrounds such as midnight blue, charcoal,
-        deep burgundy, forest green and dark plum.
-        - Use vibrant, elegant accents such as gold, cyan,
-        emerald, violet and coral.
-        - Choose contrasting text and accent colours.
-        - Maintain excellent readability and visual harmony.
-        - Avoid repetitive generic blue or purple palettes.
-        - All colours must be valid 6-digit hex codes without #.
+        const request = writerPrompt({ ...plan, prompt: state.prompt, facts, outline });
+        const rules = { content: plan.content, source: `${state.prompt}\n${facts}` };
 
-        PRESENTATION RULES:
-        - Generate exactly 6 slides.
-        - Include 4-6 concise points per slide.
-        - Maintain logical storytelling and meaningful insights.
-        - Use professional, presentation-ready language.
-        - Avoid repetition and unnecessary text.
-        - Return no markdown or explanations.
-
-        Topic: ${state.prompt}
-        `;
-
-        // Generate presentation content
-        const res = await llm.invoke(prompt);
-        // Clean JSON response
-        const content = String(res.content)
-            .trim()
-            .replace(/^```(?:json)?\s*/i, "")
-            .replace(/\s*```$/, "");
-        const data = JSON.parse(content);
-
-        await deductCredits(state.userId, "ppt")
-
-        // Basic validation
-        if (
-            !data.title ||
-            !data.theme?.name ||
-            !data.theme?.colors ||
-            !Array.isArray(data.slides) ||
-            data.slides.length !== 6
-        ) {
-            throw new Error("Invalid presentation JSON structure");
+        let first;
+        let result;
+        try {
+            first = await write(request);
+            result = validate(first, rules);
+        } catch (error) {
+            console.error("PPT first draft failed:", error.message);
+            result = { errors: ["The reply was not a complete deck."] };
         }
 
-        console.log("Generated PPT Theme:", data.theme);
+        if (result.errors.length) {
+            const retry = await write(`${request}\n\nFix these problems:\n${result.errors.join("\n")}${first ? `\nPrevious draft:\n${JSON.stringify(first)}` : ""}`);
+            result = validate(retry, rules);
+            if (result.errors.length) throw new Error(`Invalid deck: ${result.errors.join(" ")}`);
+        }
 
-        // Generate PowerPoint
-        const ppt = await generatePpt(data);
-
-        const buffer = await ppt.write({
-            outputType: "nodebuffer"
-        });
-
-        // Upload to S3
-        const filename = `ppt-${Date.now()}.pptx`;
-
-        await uploadToS3(
-            filename,
-            buffer,
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-        );
-
-        // Generate download URL (10 minutes)
+        const ppt = await generatePpt(result.deck, plan.style, sources);
+        const buffer = await ppt.write({ outputType: "nodebuffer" });
+        const filename = `ppt-${state.userId}-${Date.now()}.pptx`;
+        await uploadToS3(filename, buffer, "application/vnd.openxmlformats-officedocument.presentationml.presentation");
         const downloadUrl = await getFromS3(filename, 10 * 60);
 
+        // Charge only once the file exists.
+        await deductCredits(state.userId, "ppt");
+
         return {
             ...state,
-            aiResponse: `
-# Presentation Generated
-
-**${data.title}**
-
-🎨 Theme: ${data.theme.name}
-
-🗃️ [Download PPT](${downloadUrl})
-
-_Link expires in 10 minutes._
-`
+            aiResponse: `# Presentation Generated\n\n**${result.deck.title}**\n\n🎨 Style: ${THEMES[plan.style].name} · ${result.deck.slides.length + 2} slides\n\n🗃️ [Download PPT](${downloadUrl})\n\n_Link expires in 10 minutes._`
         };
-
     } catch (error) {
         console.error("PPT Agent Error:", error);
-
         return {
             ...state,
-            aiResponse: error?.data?.message || "Failed to generate PPT. Please try again."
+            aiResponse: error?.data?.message || error?.response?.data?.message || "Failed to generate PPT. Please try again."
         };
     }
 };
