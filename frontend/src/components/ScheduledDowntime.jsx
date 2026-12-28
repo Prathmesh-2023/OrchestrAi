@@ -25,12 +25,15 @@ const getIstParts = (date = new Date()) => {
 
 const getNextNineAmIst = (now = new Date()) => {
     const ist = getIstParts(now);
-    const target = new Date(Date.UTC(ist.year, ist.month - 1, ist.day, 9, 0, 0));
+
+    // 9:00 AM IST = 03:30 UTC
+    const target = new Date(
+        Date.UTC(ist.year, ist.month - 1, ist.day, 3, 30, 0)
+    );
 
     if (ist.hour >= 9) {
         target.setUTCDate(target.getUTCDate() + 1);
     }
-
     return target;
 };
 
