@@ -41,13 +41,13 @@ function Home() {
     };
 
     return (
-        <div className="flex w-full h-screen overflow-hidden bg-[#0d0f14] text-white">
+        <div className="app-shell flex w-full h-full overflow-hidden">
 
             {/* Sidebar */}
             <SideBar />
 
             {/* Main Workspace */}
-            <div className="flex flex-1 min-w-0 h-full overflow-hidden">
+            <div className="workspace flex flex-1 min-w-0 h-full overflow-hidden">
 
                 {/* Chat Area */}
                 <div className="flex-1 min-w-0 h-full overflow-hidden">
@@ -61,22 +61,22 @@ function Home() {
 
             {/* Login Modal */}
             {!userData && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur">
-                    <div className="w-[340px] bg-[#13151c] border border-white/[0.08] rounded-2xl p-7 flex flex-col gap-5">
+                <div className="login-backdrop">
+                    <div className="login-card">
 
                         <div className="flex flex-col gap-1">
-                            <h2 className="text-[17px] font-semibold text-slate-100 tracking-tight">
-                                Welcome to CortexAI
+                            <h2>
+                                Welcome to OrchestrAI
                             </h2>
 
-                            <p className="text-[13px] text-slate-500">
+                            <p>
                                 Please login to continue using the app.
                             </p>
                         </div>
 
                         <button
                             onClick={googleLogin}
-                            className="w-full flex items-center justify-center gap-3 py-[11px] rounded-xl text-sm font-medium text-white bg-black/90 hover:bg-gray-200 hover:text-black transition-all duration-150 cursor-pointer"
+                            className="login-button"
                         >
                             <FcGoogle size={15} />
                             Continue With Google
