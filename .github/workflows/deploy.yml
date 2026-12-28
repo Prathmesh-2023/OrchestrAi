@@ -195,6 +195,7 @@ jobs:
           filters: |
             frontend:
               - 'frontend/**'
+              - '.github/workflows/deploy.yml'
 
       - name: Build Frontend
         if: steps.frontend_changes.outputs.frontend == 'true'
