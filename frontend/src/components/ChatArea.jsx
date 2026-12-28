@@ -1,5 +1,4 @@
-
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import MessageList from "./MessageList";
@@ -11,6 +10,7 @@ import { setArtifacts, setMessages } from "../redux/messageSlice";
 
 function ChatArea() {
     const dispatch = useDispatch();
+    const [draft, setDraft] = useState("");
 
     const { selectedConversation } = useSelector(
         state => state.conversation
@@ -65,8 +65,8 @@ function ChatArea() {
     return (
         <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
             <Nav />
-            <MessageList />
-            <ChatInput />
+            <MessageList onSuggest={setDraft} />
+            <ChatInput value={draft} setValue={setDraft} />
         </div>
     );
 }
