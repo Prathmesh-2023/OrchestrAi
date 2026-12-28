@@ -1,6 +1,5 @@
-
 import { Code2, FileText, Globe, ImageIcon, MessageSquare, Mic, MicOff, Paperclip, Presentation, Send, X, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import sendMessage from "../features/sendMessage";
 import { addMessage, setArtifacts, setIsLoading } from "../redux/messageSlice";
 import { useDispatch, useSelector } from "react-redux";
@@ -14,11 +13,10 @@ import {
 } from "../redux/conversationSlice.js";
 import { useRef } from "react";
 
-function ChatInput() {
-    const [value, setValue] = useState("");
+function ChatInput({ value, setValue }) {
+    const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [selectedAgent, setSelectedAgent] = useState("Auto")
-    const { message, isLoading } = useSelector(state => state.message)
     const { selectedConversation } = useSelector(
         state => state.conversation
     );
@@ -26,7 +24,18 @@ function ChatInput() {
     const [listening, setListening] = useState(false)
     const recognitionRef = useRef(null)
     const fileRef = useRef(null)
+    const textRef = useRef(null)
     const dispatch = useDispatch();
+    const preview = useMemo(() => selectedFile?.type.startsWith("image/") ? URL.createObjectURL(selectedFile) : null, [selectedFile])
+
+    useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+
+    useEffect(() => {
+        const el = textRef.current
+        if (!el) return
+        el.style.height = "auto"
+        el.style.height = `${Math.min(el.scrollHeight, 220)}px`
+    }, [value])
 
     useEffect(()=>{
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
@@ -53,11 +62,12 @@ function ChatInput() {
         }
 
         recognitionRef.current = recognition
-    }, [])
+    }, [setValue])
 
     const toggleMic = ()=>{
         if(!recognitionRef.current) {
-            alert("speech recognition not supported")
+            setError("Voice input isn’t supported in this browser.")
+            return
         }
 
         if(listening) {
@@ -72,9 +82,10 @@ function ChatInput() {
 
     const handleSendMessage = async () => {
         const prompt = value.trim();
-        dispatch(setIsLoading(true))
-
         if (!prompt || loading) return;
+
+        dispatch(setIsLoading(true));
+        setError("");
 
         try {
             setLoading(true);
@@ -106,12 +117,6 @@ function ChatInput() {
                 }));
             }
 
-            const payload = {
-                prompt,
-                conversationId: conversation._id,
-                agent: selectedAgent.toLowerCase()
-            };
-
             const formData = new FormData()
             formData.append("prompt", prompt)
             formData.append("conversationId", conversation._id)
@@ -128,10 +133,10 @@ function ChatInput() {
 
             setValue("");
             setSelectedFile(null)
+            if (fileRef.current) fileRef.current.value = ""
 
             // Get assistant response
             const data = await sendMessage(formData);
-            dispatch(setIsLoading(false))
             dispatch(setArtifacts(data.artifacts || []))
             dispatch(addMessage({
                 role: "assistant",
@@ -141,172 +146,140 @@ function ChatInput() {
 
         } catch (error) {
             console.error("Message sending failed:", error);
+            setValue(prompt);
+            setSelectedFile(selectedFile);
+            setError(error.response?.data?.message || "The message didn’t send. Try again.");
         } finally {
             setLoading(false);
+            dispatch(setIsLoading(false));
         }
     };
 
     const agents = [
         {
             id: "auto",
+            color: "#e8b86d",
+            hint: "Ask anything",
             icon: Zap,
             label: "Auto"
         },
         {
             id: "chat",
+            color: "#9db4ff",
+            hint: "What’s on your mind?",
             icon: MessageSquare,
             label: "Chat"
         },
         {
             id: "coding",
+            color: "#6fd6b8",
+            hint: "Describe what to build or fix",
             icon: Code2,
             label: "Coding"
         },
         {
             id: "pdf",
+            color: "#f08f86",
+            hint: "What should the PDF cover?",
             icon: FileText,
             label: "PDF"
         },
         {
             id: "ppt",
+            color: "#f2a65a",
+            hint: "What should the slides cover?",
             icon: Presentation,
             label: "PPT"
         },
         {
             id: "image",
+            color: "#d69bea",
+            hint: "Describe the image",
             icon: ImageIcon,
             label: "Image"
         },
         {
             id: "search",
+            color: "#6cc7e8",
+            hint: "What should I look up?",
             icon: Globe,
             label: "Search"
         }
     ]
 
-    return (
-        <div className="w-full overflow-hidden px-3 md:px-5 py-4 border-t border-white/[0.06] bg-[#0d0f14]">
-            <div className="flex flex-col gap-2 bg-white/[0.03] border border-white/[0.07] rounded-2xl px-4 pt-3.5 pb-3">
-                <div className="flex w-[80%] gap-2 pr-2 flex-wrap">
-                    {agents.map((agent) => {
-                        const isActive = selectedAgent === agent.label
-                        const Icon = agent.icon
-                        return (
-                            <div
-                                key = {agent.id}
-                                onClick={() => setSelectedAgent(agent.label)}
-                                    className={`
-                                        flex-shrink-0
-                                        cursor-pointer
-                                        inline-flex
-                                        items-center
-                                        gap-1.5
-                                        px-3
-                                        py-2
-                                        rounded-full
-                                        text-xs
-                                        font-medium
-                                        border
-                                        transition-all
-                                        ${
-                                            isActive
-                                                ? "bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-[0_1px_8px_rgba(99,102,241,.35)]"
-                                                : "bg-white/[0.03] text-slate-400 border-white/[0.06] hover:bg-..."
-                                        }
-                                    `}
-                            >
-                                <Icon size={14}
-                                    className = {
-                                        isActive
-                                        ? "text-white"
-                                        : "text-slate-500"
-                                    } 
-                                />
-                                {agent.label}
-                            </div>
-                        )
-                    })}
-                </div>
+    const modeIndex = Math.max(0, agents.findIndex(agent => agent.label === selectedAgent))
+    const mode = agents[modeIndex]
+    const size = selectedFile?.size || 0
 
+    return (
+        <div className="composer-dock">
+            <div className="content-column composer" style={{ "--accent": mode.color }}>
                 {selectedFile && (
-                    <div className='my-3'>
-                        <div className='inline-flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-sm text-slate-400'>
-                            {
-                                selectedFile?.type === "application/pdf"
-                                ? 
-                                <FileText size={16} className="text-red-400"/> 
-                                : 
-                                selectedFile?.type.startsWith("image/") && <img src={URL.createObjectURL(selectedFile)}
-                                className="h-10 w-10 rounded-xl object-cover mt-3" />
-                            }
-                            
-                            <div>
-                                <p className="text-xs text-white">
-                                    {selectedFile?.name}
-                                </p>
-                                <p className="text=[10px] text-slate-500">
-                                    {Math.ceil(selectedFile?.size)}KB
-                                </p>
+                    <div className="file-preview" style={{ marginTop: 12 }}>
+                        {preview
+                            ? <img src={preview} alt="" className="h-10 w-10 rounded-lg object-cover" />
+                            : <FileText size={18} />}
+                        <div className="file-preview-copy">
+                            <div className="file-preview-name">{selectedFile.name}</div>
+                            <div className="file-preview-meta">
+                                {size > 1048576 ? `${(size / 1048576).toFixed(1)} MB` : `${Math.ceil(size / 1024)} KB`}
                             </div>
-                            <button className="ml-2"
-                            onClick={()=>{ setSelectedFile(null); fileRef.current.value = ""}}
-                            >
-                                <X size={14} className="text-slate-500 hover:text-white" />
-                            </button>
                         </div>
+                        <button type="button" className="icon-button" aria-label="Remove file"
+                            onClick={() => { setSelectedFile(null); fileRef.current.value = "" }}>
+                            <X size={14} />
+                        </button>
                     </div>
                 )}
 
                 <textarea
-                    placeholder="Ask Anything..."
-                    onChange={(e) => setValue(e.target.value)}
+                    ref={textRef}
+                    className="composer-input"
+                    aria-label="Message"
+                    placeholder={mode.hint}
+                    rows={1}
                     value={value}
                     disabled={loading}
+                    onChange={(e) => setValue(e.target.value)}
                     onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
+                        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                             e.preventDefault();
                             handleSendMessage();
                         }
                     }}
-                    className="w-full bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden disabled:opacity-50"
-                    rows={3}
                 />
 
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1">
+                {error && <div className="composer-error" role="alert">{error}</div>}
 
-                        <input type="file" accept=".pdf,image/*" hidden ref={fileRef} onChange={(e)=>{
-                            const file=e.target.files[0]
-                            if(file) {
-                                setSelectedFile(file)
-                            }
-                        }}></input>
+                <div className="composer-toolbar">
+                    <input type="file" accept=".pdf,image/*" hidden ref={fileRef}
+                        onChange={(e) => { if (e.target.files[0]) setSelectedFile(e.target.files[0]) }} />
+                    <button type="button" className="toolbar-button" aria-label="Attach a file" title="Attach a file"
+                        onClick={() => fileRef.current.click()}>
+                        <Paperclip size={16} />
+                    </button>
+                    <button type="button" className={`toolbar-button ${listening ? "is-recording" : ""}`}
+                        aria-label={listening ? "Stop voice input" : "Start voice input"} aria-pressed={listening}
+                        onClick={toggleMic}>
+                        {listening ? <Mic size={16} /> : <MicOff size={16} />}
+                    </button>
 
-                        <button type="button" className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer"
-                        onClick={()=>fileRef.current.click()}
-                        >
-                            <Paperclip size={16} />
-                        </button>
-
-                        <button 
-                        onClick={toggleMic}
-                        type="button" 
-                        className={`flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 cursor-pointer ${
-                            listening ? "bg-red-500 text-white" : "text-slate-600 hover:bg-white/[0.05]"
-                        }`}>
-                            { listening ? <Mic size={16} /> : <MicOff size={16}/>}
-                        </button>
+                    <div className="mode-rail" role="group" aria-label="Agent" style={{ "--mode-index": modeIndex }}>
+                        {agents.map(({ id, label, icon: Icon }) => (
+                            <button key={id} type="button" aria-pressed={selectedAgent === label}
+                                className={`mode-button ${selectedAgent === label ? "is-active" : ""}`}
+                                onClick={(e) => {
+                                    setSelectedAgent(label);
+                                    e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                                }}>
+                                <Icon size={14} />
+                                <span>{label}</span>
+                            </button>
+                        ))}
                     </div>
-                    <button
-                        type="button"
-                        onClick={handleSendMessage}
-                        disabled={!value.trim() || loading && isLoading}
-                        className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer transition-all duration-150 ${
-                            value.trim() && !loading
-                                ? "bg-gradient-to-br from-indigo-500 to-violet-700 hover:opacity-90 text-white"
-                                : "bg-white/[0.05] text-slate-600 cursor-not-allowed"
-                        }`}
-                    >
+
+                    <button type="button" className={`send-button ${loading ? "is-sending" : ""}`}
+                        aria-label="Send message" disabled={!value.trim() || loading} onClick={handleSendMessage}>
                         <Send size={15} />
                     </button>
                 </div>
