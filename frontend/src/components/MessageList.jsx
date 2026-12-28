@@ -3,8 +3,15 @@ import MessageBubble from "./MessageBubble";
 import LoadingAnimation from "./LoadingAnimation";
 import { useRef } from "react";
 import { useEffect } from "react";
+import { Code2, Globe, MessageSquare } from "lucide-react";
 
-function MessageList() {
+const suggestions = [
+    { text: "Write a Netflix clone", icon: Code2 },
+    { text: "Explain Redis", icon: Globe },
+    { text: "Build a dashboard", icon: MessageSquare }
+];
+
+function MessageList({ onSuggest }) {
     const { selectedConversation } = useSelector(
         state => state.conversation
     );
@@ -25,51 +32,31 @@ function MessageList() {
     }, [messages?.length, isLoading])
 
     return (
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-
-            {messageList.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center gap-4 text-center">
-                    <div className="flex flex-col gap-1.5">
-                        <h1 className="text-[20px] font-semibold text-slate-200 tracking-tight">
-                            CortexAI
-                        </h1>
-
-                        <p className="text-[15px] font-semibold text-slate-400 tracking-tight">
-                            How can I help you?
-                        </p>
-
-                        <p className="text-[13px] text-slate-600 max-w-[260px] leading-relaxed">
-                            Ask me anything — code ideas, explanations, or just a quick question.
-                        </p>
-                    </div>
-                    <div className="flex flex-wrap justify-center gap-2 mt-1">
-                        {["Write a Netflix clone", "Explain Redis", "Build a dashboard"].map((s) => (
-                            <button
-                                key={s}
-                                className="text-[12px] text-slate-400 bg-white/[0.04] border border-white/[0.07] px-3 py-1.5 rounded-lg hover:bg-white/[0.08] hover:text-slate-200 transition-colors duration-150 cursor-pointer"
-                                onClick={() => onSendMessage(s)}
-                            >
-                                {s}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            ) : (
-                <div className="space-y-5">
-                    {messageList.map((msg, i) => (
-                        <div key={msg._id || i}>
-                            <MessageBubble
-                                role={msg?.role}
-                                content={msg?.content}
-                                images={msg?.images || []}
-                            />
+        <div className="message-scroll flex-1 min-h-0 overflow-y-auto">
+            <div className="content-column h-full">
+                {messageList.length === 0 && !isLoading ? (
+                    <div className="empty-state">
+                        <h1 className="empty-title">What should we make?</h1>
+                        <p className="empty-support">Pick an agent below, or let Auto route your request.</p>
+                        <div className="suggestion-row">
+                            {suggestions.map(({ text, icon: Icon }) => (
+                                <button key={text} type="button" className="suggestion-chip" onClick={() => onSuggest(text)}>
+                                    <Icon size={14} />
+                                    {text}
+                                </button>
+                            ))}
                         </div>
-                    ))}
-
-                    {isLoading && <LoadingAnimation />}
-                </div>
-            )}
-            <div ref={bottomRef}></div>
+                    </div>
+                ) : (
+                    <div className="message-stack" style={{ paddingBottom: 24 }}>
+                        {messageList.map((msg, i) => (
+                            <MessageBubble key={msg._id || i} role={msg?.role} content={msg?.content} images={msg?.images || []} />
+                        ))}
+                        {isLoading && <LoadingAnimation />}
+                    </div>
+                )}
+                <div ref={bottomRef}></div>
+            </div>
         </div>
     );
 }
