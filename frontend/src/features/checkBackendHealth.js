@@ -5,8 +5,7 @@ const STARTING_STATUSES = new Set([502, 503, 504]);
 export const checkBackendHealth = async () => {
     try {
         const response = await api.get("/api/health", {
-            timeout: 6000,
-            headers: { "Cache-Control": "no-cache" }
+            timeout: 6000
         });
 
         return response.status >= 200 && response.status < 300
