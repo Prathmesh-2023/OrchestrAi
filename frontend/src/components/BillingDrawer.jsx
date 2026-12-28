@@ -1,4 +1,4 @@
-import React from "react";
+
 import { AnimatePresence, motion } from "motion/react";
 import { Crown, X } from "lucide-react";
 import { useSelector } from 'react-redux'
@@ -55,7 +55,7 @@ export function BillingDrawer({ open, onClose }) {
                         animate={{ x: 0 }}
                         exit={{ x: "100%" }}
                         transition={{ duration: 0.25 }}
-                        className="fixed right-0 top-0 z-50 h-screen w-[380px] bg-[#0f1117] border-l border-white/10 shadow-2xl flex flex-col"
+                        className="fixed right-0 top-0 z-50 h-screen w-[380px] bg-[var(--surface-quiet)] border-l border-white/10 shadow-2xl flex flex-col"
                     >
                         {/* Header */}
                         <div className="flex items-center justify-between p-5 border-b border-white/10">
@@ -95,7 +95,7 @@ export function BillingDrawer({ open, onClose }) {
                                         <span>{userData?.credits || 0}/{userData?.totalCredits || 100}</span>
                                     </div>
                                     <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                                        <div className="h-full bg-indigo-500 transition-all duration-500"
+                                        <div className="h-full bg-[var(--text)] !text-[var(--bg)] transition-all duration-500"
                                         style={{
                                             width: `${(
                                                 (userData?.credits || 0) /
@@ -114,13 +114,13 @@ export function BillingDrawer({ open, onClose }) {
                         <div className="px-5 flex-1 overflow-auto space-y-4">
                             <div className="rounded-xl border border-white/10 p-4">
                                 <h3 className="text-white font-semibold">Starter Plan</h3>
-                                <p className="text-indigo-400 text-2xl font-bold mt-2">
+                                <p className="text-[var(--secondary)] text-2xl font-bold mt-2">
                                     ₹199
                                 </p>
                                 <p className="text-slate-400 text-sm mt-1">
                                     500 Credits
                                 </p>
-                                <button className="mt-4 w-full rounded-lg bg-indigo-600 hover:bg-indigo-700 py-2 text-white"
+                                <button className="mt-4 w-full rounded-lg bg-[var(--text)] !text-[var(--bg)] hover:opacity-90 py-2"
                                 onClick={()=>handleUpgrade("starter")}
                                 >
                                     Upgrade
@@ -128,13 +128,13 @@ export function BillingDrawer({ open, onClose }) {
                             </div>
                             <div className="rounded-xl border border-white/10 p-4">
                                 <h3 className="text-white font-semibold">Pro Plan</h3>
-                                <p className="text-indigo-400 text-2xl font-bold mt-2">
+                                <p className="text-[var(--secondary)] text-2xl font-bold mt-2">
                                     ₹349
                                 </p>
                                 <p className="text-slate-400 text-sm mt-1">
                                     1000 Credits
                                 </p>
-                                <button className="mt-4 w-full rounded-lg bg-indigo-600 hover:bg-indigo-700 py-2 text-white"
+                                <button className="mt-4 w-full rounded-lg bg-[var(--text)] !text-[var(--bg)] hover:opacity-90 py-2"
                                 onClick={()=>handleUpgrade("pro")}
                                 >
                                     Upgrade
